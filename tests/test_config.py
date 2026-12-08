@@ -1,0 +1,38 @@
+"""Unit tests for YAML configuration loading and Pydantic validation."""
+
+from __future__ import annotations
+
+import unittest
+from pathlib import Path
+
+from syngen.config.loader import load_pipeline_config
+
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+
+
+class TestConfigLoading(unittest.TestCase):
+    def test_load_default_pipeline_config(self) -> None:
+        cfg = load_pipeline_config(REPO_ROOT / "configs" / "pipeline.yaml")
+        self.assertEqual(cfg.runtime.backend, "lightweight")
+        self.assertEqual(len(cfg.environments), 3)
+        self.assertTrue(cfg.annotations.formats.yolo)
+        self.assertTrue(cfg.annotations.formats.coco)
+        self.assertTrue(cfg.annotations.formats.instance_masks)
+
+    def test_cli_dot_overrides(self) -> None:
+        cfg = load_pipeline_config(
+            REPO_ROOT / "configs" / "pipeline.yaml",
+            overrides=[
+                "runtime.backend=blenderproc",
+                "runtime.num_images=25",
+                "runtime.device=cuda",
+            ],
+        )
+        self.assertEqual(cfg.runtime.backend, "blenderproc")
+        self.assertEqual(cfg.runtime.num_images, 25)
+        self.assertEqual(cfg.runtime.device, "cuda")
+
+
+if __name__ == "__main__":
+    unittest.main()

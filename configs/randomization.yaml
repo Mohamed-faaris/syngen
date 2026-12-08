@@ -1,0 +1,38 @@
+# Domain Randomization & Camera Sensor Simulation Configuration
+
+camera:
+  fov_deg_range: [45.0, 68.0]
+  distance_m_range: [0.65, 1.85]
+  azimuth_deg_range: [-38.0, 38.0]     # Horizontal angle around shelf front
+  elevation_deg_range: [-12.0, 26.0]   # Slightly below to angled downward aisle view
+  roll_deg_range: [-5.0, 5.0]
+  look_at_jitter_m: [0.12, 0.08, 0.06] # X, Y, Z target point jitter
+
+lighting:
+  # Wide Kelvin range prevents white packaging from being confused with blue under cool LEDs
+  color_temp_kelvin_range: [2800, 6500]
+  overhead_intensity_range: [0.75, 1.65]
+  under_shelf_strip_prob: 0.55
+  under_shelf_intensity_range: [0.25, 0.80]
+  ambient_strength_range: [0.18, 0.45]
+  hdri_dir: "../assets/hdris"          # Optional directory of .hdr/.exr files for BlenderProc
+
+placement:
+  row_alignment_prob: 0.65             # Neat retail facing vs slightly messy placement
+  yaw_jitter_deg_range: [-18.0, 18.0]
+  full_rotation_prob: 0.15             # Occasionally show side/back/angled faces
+  min_spacing_m: 0.015
+  edge_margin_m: 0.04
+  front_bias: 0.75                     # 0.0 = back of shelf, 1.0 = near front lip
+
+postprocess:
+  enabled: true
+  white_balance_shift_prob: 0.50
+  white_balance_kelvin_delta: [-500, 500]
+  gaussian_noise_sigma_range: [0.0, 6.0]
+  motion_blur_prob: 0.15
+  motion_blur_kernel_range: [3, 5]
+  jpeg_compression_prob: 0.45
+  jpeg_quality_range: [72, 96]
+  brightness_jitter: [0.90, 1.12]
+  contrast_jitter: [0.90, 1.15]

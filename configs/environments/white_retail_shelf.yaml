@@ -1,0 +1,47 @@
+# Environment Preset: Matte White Retail Gondola Shelf
+name: "white_retail_shelf"
+description: "Standard matte white laminate retail gondola shelving with subtle price rail and solid white back panel."
+
+shelf:
+  width_m: 1.25
+  depth_m: 0.45
+  board_thickness_m: 0.025
+  num_tiers: 3
+  tier_spacing_m: 0.42
+  base_height_m: 0.30
+  has_back_panel: true
+  back_panel_style: "solid"      # "solid", "pegboard", or "open"
+  has_side_uprights: true
+  has_price_rail: true
+  price_rail_color_rgb: [0.85, 0.87, 0.90]
+  has_dividers: false
+  divider_count: 0
+
+materials:
+  shelf_surface:
+    base_color_rgb: [0.95, 0.95, 0.94]
+    color_jitter: 0.03
+    roughness_range: [0.45, 0.72]
+    metallic_range: [0.0, 0.05]
+  back_panel:
+    base_color_rgb: [0.92, 0.93, 0.94]
+    color_jitter: 0.03
+    roughness_range: [0.50, 0.80]
+    metallic_range: [0.0, 0.05]
+  uprights:
+    base_color_rgb: [0.86, 0.87, 0.88]
+    color_jitter: 0.03
+    roughness_range: [0.30, 0.55]
+    metallic_range: [0.15, 0.45]
+  background_wall:
+    base_color_rgb: [0.88, 0.89, 0.90]
+    color_jitter: 0.06
+    roughness_range: [0.75, 0.95]
+    metallic_range: [0.0, 0.0]
+
+lighting_override:
+  color_temp_kelvin_range: [3500, 5800]
+  overhead_intensity_range: [0.90, 1.50]
+  under_shelf_strip_prob: 0.65
+
+clutter_multiplier: 1.0

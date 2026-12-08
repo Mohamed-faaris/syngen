@@ -1,0 +1,273 @@
+"""Pydantic configuration schemas (compatible with both Pydantic v1 and v2)."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Dict, List, Literal, Optional, Tuple
+
+from pydantic import BaseModel, Field, validator
+
+
+class ResolutionConfig(BaseModel):
+    width: int = Field(..., gt=0)
+    height: int = Field(..., gt=0)
+
+
+class SplitsConfig(BaseModel):
+    train: float = Field(..., ge=0.0, le=1.0)
+    val: float = Field(..., ge=0.0, le=1.0)
+    test: float = Field(..., ge=0.0, le=1.0)
+
+    @validator("test")
+    def _validate_sum(cls, v: float, values: dict) -> float:
+        total = values.get("train", 0.0) + values.get("val", 0.0) + v
+        if abs(total - 1.0) > 1e-4:
+            raise ValueError(f"Split ratios must sum to 1.0, got {total:.4f}")
+        return v
+
+
+class LightweightBackendConfig(BaseModel):
+    engine: Literal["auto", "pyrender_egl", "pyrender_osmesa", "software"] = "auto"
+    ambient_occlusion_strength: float = Field(0.35, ge=0.0, le=1.0)
+    contact_shadow_strength: float = Field(0.45, ge=0.0, le=1.0)
+    contact_shadow_radius_px: int = Field(14, ge=1, le=128)
+    supersample_factor: int = Field(1, ge=1, le=4)
+
+
+class BlenderProcBackendConfig(BaseModel):
+    blender_executable: str = "blenderproc"
+    cycles_samples: int = Field(64, ge=1)
+    use_denoiser: bool = True
+    denoiser_type: str = "OPENIMAGEDENOISE"
+    max_bounces: int = Field(6, ge=1)
+    use_physics_drop: bool = True
+    physics_simulation_steps: int = Field(40, ge=1)
+    worker_timeout_sec: int = Field(1800, ge=30)
+
+
+class RuntimeConfig(BaseModel):
+    backend: Literal["lightweight", "blenderproc"] = "lightweight"
+    device: Literal["auto", "cuda", "optix", "cpu"] = "auto"
+    seed: int = 42
+    num_images: int = Field(..., gt=0)
+    resolution: ResolutionConfig
+    splits: SplitsConfig
+    lightweight: LightweightBackendConfig = Field(default_factory=LightweightBackendConfig)
+    blenderproc: BlenderProcBackendConfig = Field(default_factory=BlenderProcBackendConfig)
+
+
+class IntRangeConfig(BaseModel):
+    min: int = Field(..., ge=0)
+    max: int = Field(..., ge=0)
+
+    @validator("max")
+    def _validate_order(cls, v: int, values: dict) -> int:
+        if "min" in values and v < values["min"]:
+            raise ValueError(f"max ({v}) must be >= min ({values['min']})")
+        return v
+
+
+class PBRJitterConfig(BaseModel):
+    roughness_delta: Tuple[float, float] = (-0.08, 0.12)
+    metallic_delta: Tuple[float, float] = (0.0, 0.04)
+    base_color_value_scale: Tuple[float, float] = (0.92, 1.05)
+
+
+class TargetModelConfig(BaseModel):
+    name: str
+    class_id: int = Field(..., ge=0)
+    path: str
+    scale: float = Field(1.0, gt=0.0)
+    target_height_m: Optional[float] = Field(None, gt=0.0)
+    up_axis: Literal["Y", "Z"] = "Y"
+    instances_per_scene: IntRangeConfig
+    allow_stacking: bool = True
+    max_stack_height: int = Field(2, ge=1)
+    pbr_jitter: PBRJitterConfig = Field(default_factory=PBRJitterConfig)
+
+    @validator("path")
+    def _validate_gltf_extension(cls, v: str) -> str:
+        ext = Path(v).suffix.lower()
+        if ext not in {".glb", ".gltf"}:
+            raise ValueError(f"Only .glb/.gltf models are supported, got '{v}'")
+        return v
+
+
+class SizeRangeMetersConfig(BaseModel):
+    width: Tuple[float, float]
+    height: Tuple[float, float]
+    depth: Tuple[float, float]
+
+
+class ProceduralHardNegativesConfig(BaseModel):
+    enabled: bool = True
+    count_range: Tuple[int, int] = (0, 4)
+    size_range_m: SizeRangeMetersConfig
+    color_palette_rgb: List[Tuple[float, float, float]]
+
+
+class DistractorModelConfig(BaseModel):
+    name: str
+    path: str
+    scale: float = Field(1.0, gt=0.0)
+    up_axis: Literal["Y", "Z"] = "Y"
+
+
+class DistractorsConfig(BaseModel):
+    enabled: bool = True
+    procedural_hard_negatives: ProceduralHardNegativesConfig
+    custom_models: List[DistractorModelConfig] = Field(default_factory=list)
+
+
+class ModelsConfig(BaseModel):
+    target_models: List[TargetModelConfig] = Field(..., min_items=1)
+    distractors: DistractorsConfig
+
+
+class MaterialSpecConfig(BaseModel):
+    base_color_rgb: Tuple[float, float, float]
+    color_jitter: float = Field(0.03, ge=0.0, le=0.5)
+    roughness_range: Tuple[float, float]
+    metallic_range: Tuple[float, float]
+
+
+class ShelfGeometryConfig(BaseModel):
+    width_m: float = Field(..., gt=0.1)
+    depth_m: float = Field(..., gt=0.1)
+    board_thickness_m: float = Field(..., gt=0.005)
+    num_tiers: int = Field(..., ge=1, le=8)
+    tier_spacing_m: float = Field(..., gt=0.1)
+    base_height_m: float = Field(..., ge=0.0)
+    has_back_panel: bool = True
+    back_panel_style: Literal["solid", "pegboard", "open"] = "solid"
+    has_side_uprights: bool = True
+    has_price_rail: bool = True
+    price_rail_color_rgb: Tuple[float, float, float] = (0.85, 0.87, 0.90)
+    has_dividers: bool = False
+    divider_count: int = Field(0, ge=0)
+
+
+class EnvironmentMaterialsConfig(BaseModel):
+    shelf_surface: MaterialSpecConfig
+    back_panel: MaterialSpecConfig
+    uprights: MaterialSpecConfig
+    background_wall: MaterialSpecConfig
+
+
+class LightingOverrideConfig(BaseModel):
+    color_temp_kelvin_range: Optional[Tuple[float, float]] = None
+    overhead_intensity_range: Optional[Tuple[float, float]] = None
+    under_shelf_strip_prob: Optional[float] = None
+
+
+class EnvironmentPresetConfig(BaseModel):
+    name: str
+    description: str = ""
+    shelf: ShelfGeometryConfig
+    materials: EnvironmentMaterialsConfig
+    lighting_override: Optional[LightingOverrideConfig] = None
+    clutter_multiplier: float = Field(1.0, ge=0.0)
+
+
+class WeightedEnvironmentConfig(BaseModel):
+    preset: EnvironmentPresetConfig
+    weight: float = Field(..., gt=0.0)
+
+
+class CameraRandomizationConfig(BaseModel):
+    fov_deg_range: Tuple[float, float]
+    distance_m_range: Tuple[float, float]
+    azimuth_deg_range: Tuple[float, float]
+    elevation_deg_range: Tuple[float, float]
+    roll_deg_range: Tuple[float, float]
+    look_at_jitter_m: Tuple[float, float, float]
+
+
+class LightingRandomizationConfig(BaseModel):
+    color_temp_kelvin_range: Tuple[float, float]
+    overhead_intensity_range: Tuple[float, float]
+    under_shelf_strip_prob: float = Field(..., ge=0.0, le=1.0)
+    under_shelf_intensity_range: Tuple[float, float]
+    ambient_strength_range: Tuple[float, float]
+    hdri_dir: Optional[str] = None
+
+
+class PlacementRandomizationConfig(BaseModel):
+    row_alignment_prob: float = Field(..., ge=0.0, le=1.0)
+    yaw_jitter_deg_range: Tuple[float, float]
+    full_rotation_prob: float = Field(..., ge=0.0, le=1.0)
+    min_spacing_m: float = Field(..., ge=0.0)
+    edge_margin_m: float = Field(..., ge=0.0)
+    front_bias: float = Field(..., ge=0.0, le=1.0)
+
+
+class PostProcessConfig(BaseModel):
+    enabled: bool = True
+    white_balance_shift_prob: float = Field(0.5, ge=0.0, le=1.0)
+    white_balance_kelvin_delta: Tuple[float, float] = (-500.0, 500.0)
+    gaussian_noise_sigma_range: Tuple[float, float] = (0.0, 6.0)
+    motion_blur_prob: float = Field(0.15, ge=0.0, le=1.0)
+    motion_blur_kernel_range: Tuple[int, int] = (3, 5)
+    jpeg_compression_prob: float = Field(0.45, ge=0.0, le=1.0)
+    jpeg_quality_range: Tuple[int, int] = (72, 96)
+    brightness_jitter: Tuple[float, float] = (0.9, 1.12)
+    contrast_jitter: Tuple[float, float] = (0.9, 1.15)
+
+
+class RandomizationConfig(BaseModel):
+    camera: CameraRandomizationConfig
+    lighting: LightingRandomizationConfig
+    placement: PlacementRandomizationConfig
+    postprocess: PostProcessConfig
+
+
+class AnnotationFormatsConfig(BaseModel):
+    yolo: bool = True
+    coco: bool = True
+    instance_masks: bool = True
+
+
+class AnnotationFilteringConfig(BaseModel):
+    min_visibility_ratio: float = Field(0.15, ge=0.0, le=1.0)
+    min_bbox_area_px: int = Field(144, ge=1)
+    min_bbox_side_px: int = Field(8, ge=1)
+    clip_boxes_to_image: bool = True
+
+
+class CocoExportConfig(BaseModel):
+    include_polygons: bool = True
+    polygon_simplify_epsilon: float = Field(1.5, ge=0.0)
+
+
+class MaskExportConfig(BaseModel):
+    save_color_preview: bool = True
+
+
+class QCOverlayConfig(BaseModel):
+    enabled: bool = True
+    max_samples_per_split: int = Field(12, ge=0)
+    draw_masks: bool = True
+    draw_bboxes: bool = True
+    draw_labels: bool = True
+
+
+class AnnotationsConfig(BaseModel):
+    formats: AnnotationFormatsConfig
+    filtering: AnnotationFilteringConfig
+    coco: CocoExportConfig = Field(default_factory=CocoExportConfig)
+    masks: MaskExportConfig = Field(default_factory=MaskExportConfig)
+    qc_overlays: QCOverlayConfig = Field(default_factory=QCOverlayConfig)
+
+
+class PipelineConfig(BaseModel):
+    project_name: str
+    output_dir: str
+    config_root: str
+    runtime: RuntimeConfig
+    models: ModelsConfig
+    randomization: RandomizationConfig
+    annotations: AnnotationsConfig
+    environments: List[WeightedEnvironmentConfig] = Field(..., min_items=1)
+
+    def class_map(self) -> Dict[int, str]:
+        return {m.class_id: m.name for m in self.models.target_models}

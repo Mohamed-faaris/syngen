@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "syngen"
+version = "0.1.0"
+description = "Config-driven 3D-to-2D synthetic data pipeline for white-shelf object detection (dual lightweight rasterizer + BlenderProc2 Cycles)."
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = [
+    "numpy>=1.24",
+    "pillow>=10.0",
+    "opencv-python-headless>=4.8",
+    "pyyaml>=6.0",
+    "pydantic>=1.10,<3.0",
+]
+
+[project.optional-dependencies]
+lightweight = [
+    "trimesh>=4.0",
+    "pyrender>=0.1.45",
+    "PyOpenGL>=3.1.6",
+]
+blenderproc = [
+    "blenderproc>=2.7.0",
+]
+dev = [
+    "pytest>=7.4",
+]
+
+[project.scripts]
+syngen = "syngen.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

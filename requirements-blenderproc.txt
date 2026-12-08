@@ -1,0 +1,3 @@
+# Photorealistic BlenderProc2 + Cycles backend dependencies
+-r requirements.txt
+blenderproc>=2.7.0

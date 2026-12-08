@@ -1,0 +1,26 @@
+# Annotation Export & Quality Control Configuration
+
+formats:
+  yolo: true
+  coco: true
+  instance_masks: true
+
+filtering:
+  min_visibility_ratio: 0.15           # Discard heavily occluded boxes (<15% visible)
+  min_bbox_area_px: 144                # Discard tiny boxes (<12x12 px)
+  min_bbox_side_px: 8
+  clip_boxes_to_image: true
+
+coco:
+  include_polygons: true               # Export contour polygons in COCO JSON
+  polygon_simplify_epsilon: 1.5
+
+masks:
+  save_color_preview: true             # Save human-readable colorized mask PNGs alongside 16-bit IDs
+
+qc_overlays:
+  enabled: true
+  max_samples_per_split: 12            # Save annotated debug images for visual verification
+  draw_masks: true
+  draw_bboxes: true
+  draw_labels: true

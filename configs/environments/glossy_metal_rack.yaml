@@ -1,0 +1,47 @@
+# Environment Preset: Semi-Gloss Powder-Coated White Metal Rack
+name: "glossy_metal_rack"
+description: "Reflective white powder-coated steel shelving with specular highlights, subtle reflections, and pegboard back."
+
+shelf:
+  width_m: 1.20
+  depth_m: 0.42
+  board_thickness_m: 0.022
+  num_tiers: 3
+  tier_spacing_m: 0.38
+  base_height_m: 0.28
+  has_back_panel: true
+  back_panel_style: "pegboard"
+  has_side_uprights: true
+  has_price_rail: true
+  price_rail_color_rgb: [0.96, 0.96, 0.96]
+  has_dividers: true
+  divider_count: 2
+
+materials:
+  shelf_surface:
+    base_color_rgb: [0.97, 0.97, 0.98]
+    color_jitter: 0.02
+    roughness_range: [0.14, 0.32]   # Glossy specular reflection on white metal
+    metallic_range: [0.10, 0.25]
+  back_panel:
+    base_color_rgb: [0.94, 0.95, 0.96]
+    color_jitter: 0.03
+    roughness_range: [0.22, 0.42]
+    metallic_range: [0.10, 0.25]
+  uprights:
+    base_color_rgb: [0.80, 0.82, 0.85]
+    color_jitter: 0.04
+    roughness_range: [0.20, 0.40]
+    metallic_range: [0.35, 0.65]
+  background_wall:
+    base_color_rgb: [0.82, 0.84, 0.87]
+    color_jitter: 0.07
+    roughness_range: [0.65, 0.90]
+    metallic_range: [0.0, 0.05]
+
+lighting_override:
+  color_temp_kelvin_range: [4500, 6500]  # Cool pharmacy/supermarket LEDs
+  overhead_intensity_range: [1.05, 1.75]
+  under_shelf_strip_prob: 0.75
+
+clutter_multiplier: 0.8

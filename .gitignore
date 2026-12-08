@@ -1,0 +1,18 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.venv/
+venv/
+
+# Generated datasets & local binary assets
+outputs/
+assets/hdris/*.hdr
+assets/hdris/*.exr
+assets/models/*.glb
+assets/models/*.gltf
+!assets/models/.gitkeep
+!assets/hdris/.gitkeep
+.DS_Store

@@ -1,0 +1,9 @@
+# Core & Lightweight Rasterizer dependencies (Cloud GPU / Colab / RunPod / CPU)
+numpy>=1.24
+pillow>=10.0
+opencv-python-headless>=4.8
+pyyaml>=6.0
+pydantic>=1.10,<3.0
+trimesh>=4.0
+pyrender>=0.1.45
+PyOpenGL>=3.1.6

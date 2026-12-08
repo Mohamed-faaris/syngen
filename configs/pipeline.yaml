@@ -1,0 +1,20 @@
+# Master SynGen Pipeline Configuration
+# All parameters are loaded from modular YAML files — zero hardcoded paths or magic numbers.
+
+project_name: "white_blue_box_shelf_v1"
+output_dir: "outputs/white_blue_box_shelf_v1"
+
+# Sub-config file paths (resolved relative to this master config file)
+runtime_config: "runtime.yaml"
+models_config: "models.yaml"
+randomization_config: "randomization.yaml"
+annotations_config: "annotations.yaml"
+
+# Weighted list of shelf environment presets to sample across renders
+environments:
+  - config: "environments/white_retail_shelf.yaml"
+    weight: 0.45
+  - config: "environments/glossy_metal_rack.yaml"
+    weight: 0.30
+  - config: "environments/cluttered_aisle.yaml"
+    weight: 0.25

@@ -1,0 +1,43 @@
+# Runtime & Rendering Backend Configuration
+
+# Backend mode: "lightweight" (fast rasterizer) or "blenderproc" (Cycles ray-tracing)
+backend: "lightweight"
+
+# Hardware execution target: "auto", "cuda", "optix", or "cpu"
+device: "auto"
+
+# Deterministic seed for reproducible dataset generation
+seed: 42
+
+# Total number of rendered images across all splits
+num_images: 100
+
+# Rendered image resolution (width x height in pixels)
+resolution:
+  width: 1280
+  height: 720
+
+# Train / validation / test split ratios (must sum to 1.0)
+splits:
+  train: 0.80
+  val: 0.15
+  test: 0.05
+
+# Lightweight rasterizer settings (PyRender EGL/OSMesa with pure-Python fallback)
+lightweight:
+  engine: "auto"             # "auto", "pyrender_egl", "pyrender_osmesa", or "software"
+  ambient_occlusion_strength: 0.35
+  contact_shadow_strength: 0.45
+  contact_shadow_radius_px: 14
+  supersample_factor: 1
+
+# BlenderProc2 + Cycles settings (photorealistic white-on-white shadows & reflections)
+blenderproc:
+  blender_executable: "blenderproc"
+  cycles_samples: 64
+  use_denoiser: true
+  denoiser_type: "OPENIMAGEDENOISE"
+  max_bounces: 6
+  use_physics_drop: true
+  physics_simulation_steps: 40
+  worker_timeout_sec: 1800

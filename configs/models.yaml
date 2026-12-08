@@ -1,0 +1,38 @@
+# Input 3D Models (.glb / .gltf) & Hard-Negative Distractors Configuration
+
+target_models:
+  - name: "white_blue_box"
+    class_id: 0
+    path: "../assets/models/sample_white_blue_box.glb"
+    scale: 1.0                   # Uniform scale multiplier (meters)
+    target_height_m: null        # Optional: auto-normalize model height in meters
+    up_axis: "Y"                 # "Y" (standard glTF) or "Z"
+    instances_per_scene:
+      min: 1
+      max: 5
+    allow_stacking: true
+    max_stack_height: 2
+    pbr_jitter:
+      roughness_delta: [-0.08, 0.12]
+      metallic_delta: [0.0, 0.04]
+      base_color_value_scale: [0.92, 1.05]
+
+# Optional distractor 3D models (.glb/.gltf) or procedural hard negatives
+distractors:
+  enabled: true
+  # Procedural white/blue/neutral distractor boxes teach the model exact target geometry
+  procedural_hard_negatives:
+    enabled: true
+    count_range: [0, 4]
+    size_range_m:
+      width: [0.08, 0.24]
+      height: [0.08, 0.26]
+      depth: [0.06, 0.20]
+    color_palette_rgb:
+      - [0.94, 0.94, 0.95]       # Plain matte white box
+      - [0.88, 0.91, 0.95]       # Cool off-white box
+      - [0.14, 0.34, 0.72]       # Solid blue box
+      - [0.82, 0.80, 0.76]       # Light beige/cardboard box
+      - [0.22, 0.25, 0.30]       # Dark grey box
+  # Add custom .glb/.gltf distractor paths here if available
+  custom_models: []

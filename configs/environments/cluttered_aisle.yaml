@@ -1,0 +1,47 @@
+# Environment Preset: Cluttered Off-White / Warm-Lit Aisle Shelf
+name: "cluttered_aisle"
+description: "Warm-lit off-white/cream shelving with denser white and blue distractor boxes and tighter vertical clearance."
+
+shelf:
+  width_m: 1.30
+  depth_m: 0.48
+  board_thickness_m: 0.028
+  num_tiers: 3
+  tier_spacing_m: 0.34            # Tighter clearance creating realistic upper-shelf shadow/occlusion
+  base_height_m: 0.25
+  has_back_panel: true
+  back_panel_style: "solid"
+  has_side_uprights: true
+  has_price_rail: true
+  price_rail_color_rgb: [0.16, 0.36, 0.72]  # Blue promotional rail (hard negative cue)
+  has_dividers: true
+  divider_count: 3
+
+materials:
+  shelf_surface:
+    base_color_rgb: [0.93, 0.91, 0.87]      # Slightly warm off-white/cream shelf
+    color_jitter: 0.04
+    roughness_range: [0.40, 0.68]
+    metallic_range: [0.0, 0.08]
+  back_panel:
+    base_color_rgb: [0.89, 0.88, 0.85]
+    color_jitter: 0.04
+    roughness_range: [0.55, 0.82]
+    metallic_range: [0.0, 0.05]
+  uprights:
+    base_color_rgb: [0.76, 0.76, 0.74]
+    color_jitter: 0.05
+    roughness_range: [0.35, 0.60]
+    metallic_range: [0.20, 0.50]
+  background_wall:
+    base_color_rgb: [0.84, 0.82, 0.78]
+    color_jitter: 0.08
+    roughness_range: [0.75, 0.95]
+    metallic_range: [0.0, 0.0]
+
+lighting_override:
+  color_temp_kelvin_range: [2800, 4500]     # Warm retail/storage lighting
+  overhead_intensity_range: [0.70, 1.35]
+  under_shelf_strip_prob: 0.35
+
+clutter_multiplier: 1.6

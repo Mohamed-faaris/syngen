@@ -24,8 +24,8 @@ placement:
   full_rotation_prob: 0.55             # Full 360-degree yaw diversity
   lying_flat_prob: 0.25                # Box lying flat on front/back face
   side_lying_prob: 0.20                # Box resting on its narrow side
-  min_spacing_m: 0.015
-  edge_margin_m: 0.05
+  min_spacing_m: 0.008                 # Tighter shelf packing for denser clutter without collision
+  edge_margin_m: 0.035
   front_bias: 0.55                     # Spread across front, middle, and deeper shelf positions
 
 postprocess:

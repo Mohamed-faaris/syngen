@@ -36,7 +36,7 @@ blenderproc:
   blender_executable: "blenderproc"
   cycles_samples: 64
   use_denoiser: true
-  denoiser_type: "OPENIMAGEDENOISE"
+  denoiser_type: "INTEL"
   max_bounces: 6
   use_physics_drop: true
   physics_simulation_steps: 40

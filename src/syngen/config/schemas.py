@@ -38,7 +38,7 @@ class BlenderProcBackendConfig(BaseModel):
     blender_executable: str = "blenderproc"
     cycles_samples: int = Field(64, ge=1)
     use_denoiser: bool = True
-    denoiser_type: str = "OPENIMAGEDENOISE"
+    denoiser_type: str = "INTEL"
     max_bounces: int = Field(6, ge=1)
     use_physics_drop: bool = True
     physics_simulation_steps: int = Field(40, ge=1)

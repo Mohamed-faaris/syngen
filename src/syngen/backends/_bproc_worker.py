@@ -25,7 +25,9 @@ def _configure_cycles(manifest: dict) -> None:
         max_bounces=int(manifest["max_bounces"]),
     )
     if manifest.get("use_denoiser", True):
-        bproc.renderer.set_denoiser(manifest.get("denoiser_type", "OPENIMAGEDENOISE"))
+        raw_denoiser = str(manifest.get("denoiser_type", "INTEL")).upper()
+        denoiser_map = {"OPENIMAGEDENOISE": "INTEL", "OIDN": "INTEL", "INTEL": "INTEL", "OPTIX": "OPTIX"}
+        bproc.renderer.set_denoiser(denoiser_map.get(raw_denoiser, "INTEL"))
 
     device = manifest.get("device", "auto").lower()
     if device == "cpu":

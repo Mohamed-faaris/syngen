@@ -66,6 +66,7 @@ def run_pipeline(cfg: PipelineConfig) -> Dict[str, Any]:
             name=d_cfg.name,
             up_axis=d_cfg.up_axis,
             scale=d_cfg.scale,
+            target_height_m=d_cfg.target_height_m,
         )
 
     # 2. Build deterministic ScenePlans across weighted white-shelf environments

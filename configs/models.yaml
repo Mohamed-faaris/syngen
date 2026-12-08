@@ -17,13 +17,12 @@ target_models:
       metallic_delta: [0.0, 0.04]
       base_color_value_scale: [0.92, 1.05]
 
-# Optional distractor 3D models (.glb/.gltf) or procedural hard negatives
+# Realistic 3D retail distractors (oranges, cans, chips packs) + optional hard-negative boxes
 distractors:
   enabled: true
-  # Procedural white/blue/neutral distractor boxes teach the model exact target geometry
   procedural_hard_negatives:
     enabled: true
-    count_range: [0, 3]
+    count_range: [0, 1]
     size_range_m:
       width: [0.05, 0.12]
       height: [0.04, 0.11]
@@ -34,5 +33,34 @@ distractors:
       - [0.14, 0.34, 0.72]       # Solid blue box
       - [0.82, 0.80, 0.76]       # Light beige/cardboard box
       - [0.22, 0.25, 0.30]       # Dark grey box
-  # Add custom .glb/.gltf distractor paths here if available
-  custom_models: []
+  custom_models:
+    - name: "orange"
+      path: "../assets/models/distractors/orange.glb"
+      target_height_m: 0.078
+      up_axis: "Y"
+      instances_per_scene: {min: 1, max: 3}
+    - name: "soda_can"
+      path: "../assets/models/distractors/soda_can.glb"
+      target_height_m: 0.125
+      up_axis: "Y"
+      instances_per_scene: {min: 1, max: 2}
+    - name: "chips_pack"
+      path: "../assets/models/distractors/chips.glb"
+      target_height_m: 0.20
+      up_axis: "Y"
+      instances_per_scene: {min: 0, max: 2}
+    - name: "cheese_chips"
+      path: "../assets/models/distractors/cheese_chips.glb"
+      target_height_m: 0.20
+      up_axis: "Y"
+      instances_per_scene: {min: 0, max: 1}
+    - name: "doritos_pack"
+      path: "../assets/models/distractors/doritos_pack.glb"
+      target_height_m: 0.22
+      up_axis: "Y"
+      instances_per_scene: {min: 0, max: 1}
+    - name: "pringles_cans"
+      path: "../assets/models/distractors/pringles_cans.glb"
+      target_height_m: 0.21
+      up_axis: "Y"
+      instances_per_scene: {min: 0, max: 1}

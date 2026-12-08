@@ -267,32 +267,41 @@ def plan_scene(
                 continue
             mesh = loaded_distractors[custom_dist.name]
             ext = tuple(float(v) for v in mesh.extents)
-            tier_idx = int(rng.choice(active_tiers))
-            tier_z = shelf.tier_top_z[tier_idx]
-            for _attempt in range(20):
-                yaw = math.radians(float(rng.uniform(-25.0, 25.0)))
-                fw, fd = _rotated_footprint(ext[0], ext[1], yaw)
-                half_x = max(0.01, 0.5 * shelf.shelf_width - p_cfg.edge_margin_m - 0.5 * fw)
-                half_y = max(0.01, 0.5 * shelf.shelf_depth - p_cfg.edge_margin_m - 0.5 * fd)
-                x = float(rng.uniform(-half_x, half_x))
-                y = float(rng.uniform(-half_y, half_y))
-                if not _overlaps_2d(x, y, fw, fd, occupied_by_tier[tier_idx], p_cfg.min_spacing_m):
-                    occupied_by_tier[tier_idx].append((x, y, fw, fd))
-                    objects.append(
-                        PlacedObject(
-                            instance_id=0,
-                            class_id=None,
-                            name=custom_dist.name,
-                            is_target=False,
-                            model_path=custom_dist.path,
-                            position=(x, y, tier_z),
-                            yaw_rad=yaw,
-                            scale=custom_dist.scale,
-                            up_axis=custom_dist.up_axis,
-                            extents=ext,
+            d_count = int(
+                rng.integers(
+                    custom_dist.instances_per_scene.min,
+                    custom_dist.instances_per_scene.max + 1,
+                )
+            )
+            for _ in range(d_count):
+                # Place 75% on the focused shelf bay so distractors appear alongside target boxes
+                tier_idx = focus_tier if (rng.random() < 0.75 or len(active_tiers) == 1) else int(rng.choice(active_tiers))
+                tier_z = shelf.tier_top_z[tier_idx]
+                for _attempt in range(30):
+                    yaw = math.radians(float(rng.uniform(-40.0, 40.0)))
+                    fw, fd = _rotated_footprint(ext[0], ext[1], yaw)
+                    half_x = max(0.01, 0.5 * shelf.shelf_width - p_cfg.edge_margin_m - 0.5 * fw)
+                    half_y = max(0.01, 0.5 * shelf.shelf_depth - p_cfg.edge_margin_m - 0.5 * fd)
+                    x = float(rng.uniform(-half_x, half_x))
+                    y = float(rng.uniform(-half_y, half_y))
+                    if not _overlaps_2d(x, y, fw, fd, occupied_by_tier[tier_idx], p_cfg.min_spacing_m):
+                        occupied_by_tier[tier_idx].append((x, y, fw, fd))
+                        objects.append(
+                            PlacedObject(
+                                instance_id=0,
+                                class_id=None,
+                                name=custom_dist.name,
+                                is_target=False,
+                                model_path=custom_dist.path,
+                                position=(x, y, tier_z),
+                                yaw_rad=yaw,
+                                scale=custom_dist.scale,
+                                target_height_m=custom_dist.target_height_m,
+                                up_axis=custom_dist.up_axis,
+                                extents=ext,
+                            )
                         )
-                    )
-                    break
+                        break
 
     # 3. Sample camera pose looking toward the placed targets (or shelf center)
     cam_cfg = cfg.randomization.camera

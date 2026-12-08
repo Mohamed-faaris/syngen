@@ -110,7 +110,9 @@ class DistractorModelConfig(BaseModel):
     name: str
     path: str
     scale: float = Field(1.0, gt=0.0)
+    target_height_m: Optional[float] = Field(None, gt=0.0)
     up_axis: Literal["Y", "Z"] = "Y"
+    instances_per_scene: IntRangeConfig = Field(default_factory=lambda: IntRangeConfig(min=0, max=2))
 
 
 class DistractorsConfig(BaseModel):

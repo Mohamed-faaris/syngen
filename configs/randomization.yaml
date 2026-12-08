@@ -2,7 +2,7 @@
 
 camera:
   fov_deg_range: [45.0, 68.0]
-  distance_m_range: [0.65, 1.85]
+  distance_m_range: [0.35, 1.05]
   azimuth_deg_range: [-38.0, 38.0]     # Horizontal angle around shelf front
   elevation_deg_range: [-12.0, 26.0]   # Slightly below to angled downward aisle view
   roll_deg_range: [-5.0, 5.0]

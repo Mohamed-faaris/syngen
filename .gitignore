@@ -11,8 +11,7 @@ venv/
 outputs/
 assets/hdris/*.hdr
 assets/hdris/*.exr
-assets/models/*.glb
-assets/models/*.gltf
+assets/models/*
 !assets/models/.gitkeep
 !assets/hdris/.gitkeep
 .DS_Store

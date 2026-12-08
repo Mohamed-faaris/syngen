@@ -1,15 +1,15 @@
 # Input 3D Models (.glb / .gltf) & Hard-Negative Distractors Configuration
 
 target_models:
-  - name: "white_blue_box"
+  - name: "iyzu_box"
     class_id: 0
-    path: "../assets/models/sample_white_blue_box.glb"
-    scale: 1.0                   # Uniform scale multiplier (meters)
+    path: "../assets/models/iyzubox_model_hd.glb"
+    scale: 1.0                   # Uniform scale multiplier (already converted to meters)
     target_height_m: null        # Optional: auto-normalize model height in meters
     up_axis: "Y"                 # "Y" (standard glTF) or "Z"
     instances_per_scene:
-      min: 1
-      max: 5
+      min: 2
+      max: 6
     allow_stacking: true
     max_stack_height: 2
     pbr_jitter:

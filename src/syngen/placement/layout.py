@@ -100,6 +100,13 @@ def plan_scene(
     occupied_by_tier: Dict[int, List[Tuple[float, float, float, float]]] = {
         i: [] for i in range(len(shelf.tier_top_z))
     }
+    # Pre-register shelf dividers so boxes never intersect dividers
+    if env_preset.shelf.has_dividers and env_preset.shelf.divider_count > 0:
+        for tier_i in range(len(shelf.tier_top_z)):
+            for d_idx in range(1, env_preset.shelf.divider_count + 1):
+                frac = d_idx / (env_preset.shelf.divider_count + 1)
+                x_div = -0.5 * shelf.shelf_width + frac * shelf.shelf_width
+                occupied_by_tier[tier_i].append((x_div, 0.0, 0.015, shelf.shelf_depth))
     objects: List[PlacedObject] = []
     next_instance_id = 1
 

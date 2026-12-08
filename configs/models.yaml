@@ -23,11 +23,11 @@ distractors:
   # Procedural white/blue/neutral distractor boxes teach the model exact target geometry
   procedural_hard_negatives:
     enabled: true
-    count_range: [0, 4]
+    count_range: [0, 3]
     size_range_m:
-      width: [0.08, 0.24]
-      height: [0.08, 0.26]
-      depth: [0.06, 0.20]
+      width: [0.05, 0.12]
+      height: [0.04, 0.11]
+      depth: [0.04, 0.10]
     color_palette_rgb:
       - [0.94, 0.94, 0.95]       # Plain matte white box
       - [0.88, 0.91, 0.95]       # Cool off-white box

@@ -110,21 +110,23 @@ def plan_scene(
     objects: List[PlacedObject] = []
     next_instance_id = 1
 
-    # Focus target placement around the middle tier(s) so boxes stay well-framed
-    mid_tier = len(shelf.tier_top_z) // 2
+    # Pick one primary shelf tier per frame (matching a robot arm approaching one shelf bay)
+    focus_tier = int(rng.choice(len(shelf.tier_top_z)))
     active_tiers = list(range(len(shelf.tier_top_z)))
     row_aligned = rng.random() < p_cfg.row_alignment_prob
 
-    # 1. Place target 3D models
+    # 1. Place target 3D models concentrated on the focused shelf bay
     for t_cfg in cfg.models.target_models:
         mesh = loaded_targets[t_cfg.name]
         ext = tuple(float(v) for v in mesh.extents)
         count = int(rng.integers(t_cfg.instances_per_scene.min, t_cfg.instances_per_scene.max + 1))
         placed_targets_this_model: List[Tuple[int, PlacedObject]] = []
+        # Cluster targets within a reachable bay zone so the wrist camera frames multiple boxes
+        bay_center_x = float(rng.uniform(-0.22 * shelf.shelf_width, 0.22 * shelf.shelf_width))
+        bay_half_span = min(0.28, 0.35 * shelf.shelf_width)
 
         for _ in range(count):
-            # Prefer middle tier for primary visibility, allow other tiers too
-            tier_idx = mid_tier if (rng.random() < 0.65 or len(active_tiers) == 1) else int(rng.choice(active_tiers))
+            tier_idx = focus_tier
             tier_z = shelf.tier_top_z[tier_idx]
             max_clear_h = shelf.tier_spacing - env_preset.shelf.board_thickness_m - 0.01
 
@@ -148,8 +150,8 @@ def plan_scene(
                         is_target=True,
                         model_path=t_cfg.path,
                         position=(
-                            base_obj.position[0] + float(rng.uniform(-0.008, 0.008)),
-                            base_obj.position[1] + float(rng.uniform(-0.008, 0.008)),
+                            base_obj.position[0] + float(rng.uniform(-0.006, 0.006)),
+                            base_obj.position[1] + float(rng.uniform(-0.006, 0.006)),
                             stack_z,
                         ),
                         yaw_rad=yaw,
@@ -168,15 +170,16 @@ def plan_scene(
             if stacked:
                 continue
 
-            # Place directly on shelf surface
-            for _attempt in range(40):
-                yaw = math.radians(float(rng.uniform(-5.0, 5.0))) if row_aligned else _sample_yaw(cfg, rng)
+            # Place directly on the focused shelf bay
+            for _attempt in range(50):
+                yaw = math.radians(float(rng.uniform(-8.0, 8.0))) if row_aligned else _sample_yaw(cfg, rng)
                 fw, fd = _rotated_footprint(ext[0], ext[1], yaw)
                 half_x = max(0.01, 0.5 * shelf.shelf_width - p_cfg.edge_margin_m - 0.5 * fw)
                 half_y = max(0.01, 0.5 * shelf.shelf_depth - p_cfg.edge_margin_m - 0.5 * fd)
-                x = float(rng.uniform(-half_x, half_x))
+                x_lo = max(-half_x, bay_center_x - bay_half_span)
+                x_hi = min(half_x, bay_center_x + bay_half_span)
+                x = float(rng.uniform(x_lo, x_hi)) if x_hi > x_lo else float(rng.uniform(-half_x, half_x))
                 y_raw = float(rng.uniform(-half_y, half_y))
-                # Bias toward front lip of shelf like real retail facing
                 y = float(np.clip(y_raw * (1.0 - p_cfg.front_bias) + half_y * p_cfg.front_bias, -half_y, half_y))
                 if not _overlaps_2d(x, y, fw, fd, occupied_by_tier[tier_idx], p_cfg.min_spacing_m):
                     occupied_by_tier[tier_idx].append((x, y, fw, fd))
@@ -285,7 +288,7 @@ def plan_scene(
     if target_positions:
         anchor = np.mean(np.array(target_positions, dtype=np.float32), axis=0)
     else:
-        anchor = np.array([0.0, 0.0, shelf.tier_top_z[mid_tier] + 0.12], dtype=np.float32)
+        anchor = np.array([0.0, 0.0, shelf.tier_top_z[focus_tier] + 0.05], dtype=np.float32)
 
     jitter = np.array(
         [
@@ -301,8 +304,14 @@ def plan_scene(
     azim = math.radians(float(rng.uniform(*cam_cfg.azimuth_deg_range)))
     elev = math.radians(float(rng.uniform(*cam_cfg.elevation_deg_range)))
     cam_x = float(look_at[0] + dist * math.cos(elev) * math.sin(azim))
-    cam_y = float(max(0.5 * shelf.shelf_depth + 0.20, look_at[1] + dist * math.cos(elev) * math.cos(azim)))
-    cam_z = float(look_at[2] + dist * math.sin(elev))
+    # Keep robot wrist camera clearly in front of the shelf lip and strictly below the upper shelf underside
+    min_cam_y = 0.5 * shelf.shelf_depth + 0.14
+    cam_y = float(max(min_cam_y, look_at[1] + dist * math.cos(elev) * math.cos(azim)))
+    tier_floor_z = shelf.tier_top_z[focus_tier]
+    upper_board_bottom_z = tier_floor_z + shelf.tier_spacing - env_preset.shelf.board_thickness_m
+    raw_cam_z = float(look_at[2] + dist * math.sin(elev))
+    # Ensure unobstructed line-of-sight into the shelf bay without clipping the upper shelf board
+    cam_z = float(np.clip(raw_cam_z, tier_floor_z + 0.06, upper_board_bottom_z - 0.045))
 
     camera = CameraPose(
         position=(cam_x, cam_y, cam_z),

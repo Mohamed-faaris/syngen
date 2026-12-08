@@ -1,9 +1,9 @@
 import blenderproc as bproc
 
 # Headless BlenderProc2 + Cycles worker executed via `blenderproc run`.
-# Builds procedural white shelves, imports .glb/.gltf models with PBR jitter,
-# applies overhead/under-shelf Kelvin lighting + optional HDRI, optionally settles
-# objects via PyBullet physics, and renders RGB + exact instance segmentation masks.
+# Builds realistic robot-cell white shelf environments with full room enclosure,
+# properly aimed overhead/in-bay LED lighting, intact multi-material .glb/.gltf
+# texture preservation, and exact instance segmentation masks.
 
 import argparse
 import json
@@ -11,6 +11,7 @@ import math
 from pathlib import Path
 
 import bpy
+import mathutils
 import numpy as np
 from PIL import Image
 
@@ -29,12 +30,19 @@ def _configure_cycles(manifest: dict) -> None:
         denoiser_map = {"OPENIMAGEDENOISE": "INTEL", "OIDN": "INTEL", "INTEL": "INTEL", "OPTIX": "OPTIX"}
         bproc.renderer.set_denoiser(denoiser_map.get(raw_denoiser, "INTEL"))
 
+    # Natural Filmic / AgX color management so white shelves look crisp without clipping
+    scene = bpy.context.scene
+    try:
+        scene.view_settings.view_transform = "AgX"
+    except Exception:
+        scene.view_settings.view_transform = "Filmic"
+    scene.view_settings.exposure = 0.25
+
     device = manifest.get("device", "auto").lower()
     if device == "cpu":
         bproc.renderer.set_cpu_threads(0)
-        bpy.context.scene.cycles.device = "CPU"
+        scene.cycles.device = "CPU"
     else:
-        # Auto-select OPTIX/CUDA on Cloud GPUs (Colab / RunPod / AWS), fallback to CPU
         try:
             prefs = bpy.context.preferences.addons["cycles"].preferences
             backend_type = "OPTIX" if device == "optix" else "CUDA"
@@ -45,9 +53,9 @@ def _configure_cycles(manifest: dict) -> None:
                 if d.type in ("CUDA", "OPTIX"):
                     d.use = True
                     has_gpu = True
-            bpy.context.scene.cycles.device = "GPU" if has_gpu else "CPU"
+            scene.cycles.device = "GPU" if has_gpu else "CPU"
         except Exception:
-            bpy.context.scene.cycles.device = "CPU"
+            scene.cycles.device = "CPU"
 
 
 def _set_principled_material(
@@ -82,58 +90,102 @@ def _create_box(
     return obj
 
 
-def _import_gltf_object(obj_spec: dict) -> bproc.types.MeshObject:
-    bpy.ops.import_scene.gltf(filepath=obj_spec["model_path"])
-    imported = [
-        bproc.types.MeshObject(o)
-        for o in bpy.context.selected_objects
-        if o.type == "MESH"
-    ]
-    if not imported:
-        raise RuntimeError(f"No mesh objects imported from {obj_spec['model_path']}")
-    root = imported[0]
-    if len(imported) > 1:
-        root.join_with_other_objects(imported[1:])
+def _build_robot_cell_enclosure(shelf_spec: dict) -> None:
+    """Create a bright lab/warehouse floor, ceiling, and side walls so no black void appears."""
+    sw = float(shelf_spec["shelf_width"])
+    sd = float(shelf_spec["shelf_depth"])
+    # Light-gray epoxy lab floor at Z = 0
+    _create_box("room_floor", [0.0, 1.5, -0.025], [8.0, 8.0, 0.05], [0.76, 0.77, 0.79], 0.65, 0.0, 0)
+    # Bright white lab ceiling
+    _create_box("room_ceiling", [0.0, 1.5, 2.80], [8.0, 8.0, 0.05], [0.95, 0.95, 0.95], 0.85, 0.0, 0)
+    # Left & right room walls for natural bounce illumination
+    _create_box("room_wall_left", [-2.8, 1.0, 1.4], [0.05, 8.0, 3.0], [0.88, 0.89, 0.90], 0.80, 0.0, 0)
+    _create_box("room_wall_right", [2.8, 1.0, 1.4], [0.05, 8.0, 3.0], [0.88, 0.89, 0.90], 0.80, 0.0, 0)
+    # Front wall behind camera to bounce light into shelf bays
+    _create_box("room_wall_front", [0.0, 3.5, 1.4], [8.0, 0.05, 3.0], [0.90, 0.91, 0.92], 0.80, 0.0, 0)
+    # Shelf base plinth so the rack sits solidly on the floor
+    base_z = min(shelf_spec["tier_top_z"]) - 0.04
+    if base_z > 0.02:
+        _create_box("shelf_plinth", [0.0, 0.0, base_z * 0.5], [sw, sd, base_z], [0.84, 0.85, 0.87], 0.50, 0.1, 0)
 
-    # Normalize scale & place base at Z=0 centered in XY
-    bbox = root.get_bound_box()
-    vmin = bbox.min(axis=0)
-    vmax = bbox.max(axis=0)
+
+def _world_bbox_of_meshes(mesh_objs: list) -> tuple:
+    bpy.context.view_layer.update()
+    pts = []
+    for o in mesh_objs:
+        mat = o.matrix_world
+        for corner in o.bound_box:
+            pts.append(mat @ mathutils.Vector(corner))
+    arr = np.array([[p.x, p.y, p.z] for p in pts], dtype=np.float64)
+    return arr.min(axis=0), arr.max(axis=0)
+
+
+def _import_gltf_group(obj_spec: dict) -> list:
+    """Import a multi-material .glb/.gltf preserving every face texture & UV intact."""
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=obj_spec["model_path"])
+    new_objs = [o for o in bpy.data.objects if o not in before]
+    mesh_objs = [o for o in new_objs if o.type == "MESH"]
+    if not mesh_objs:
+        raise RuntimeError(f"No mesh objects imported from {obj_spec['model_path']}")
+
+    # Parent all top-level imported nodes under one control Empty so textures & materials stay untouched
+    roots = [o for o in new_objs if o.parent is None or o.parent not in new_objs]
+    pivot = bpy.data.objects.new(f"pivot_{obj_spec['name']}_{obj_spec['instance_id']}", None)
+    bpy.context.scene.collection.objects.link(pivot)
+    for r in roots:
+        r.parent = pivot
+
+    vmin, vmax = _world_bbox_of_meshes(mesh_objs)
     cur_h = float(vmax[2] - vmin[2])
     scale = float(obj_spec.get("scale", 1.0))
     if obj_spec.get("target_height_m") and cur_h > 1e-6:
         scale = float(obj_spec["target_height_m"]) / cur_h
-    root.set_scale([scale, scale, scale])
-    root.set_rotation_euler([0.0, 0.0, float(obj_spec["yaw_rad"])])
-    bpy.context.view_layer.update()
 
-    bbox = root.get_bound_box()
-    vmin = bbox.min(axis=0)
-    vmax = bbox.max(axis=0)
+    pivot.scale = (scale, scale, scale)
+    pivot.rotation_euler = (0.0, 0.0, float(obj_spec["yaw_rad"]))
+
+    vmin, vmax = _world_bbox_of_meshes(mesh_objs)
     cx = 0.5 * (vmin[0] + vmax[0])
     cy = 0.5 * (vmin[1] + vmax[1])
     cz = vmin[2]
 
     px, py, pz = obj_spec["position"]
-    cur_loc = root.get_location()
-    root.set_location([cur_loc[0] + (px - cx), cur_loc[1] + (py - cy), cur_loc[2] + (pz - cz)])
-    root.set_cp("category_id", int(obj_spec["instance_id"]))
+    pivot.location = (px - cx, py - cy, pz - cz)
+    bpy.context.view_layer.update()
 
-    # Apply subtle PBR material jitter from config
+    # Assign exact instance ID and apply subtle PBR roughness/metallic jitter to every child mesh
     r_delta = float(obj_spec.get("pbr_roughness_delta", 0.0))
     m_delta = float(obj_spec.get("pbr_metallic_delta", 0.0))
-    for mat in root.get_materials():
-        try:
-            cur_r = float(mat.get_principled_shader_value("Roughness"))
-            mat.set_principled_shader_value("Roughness", float(np.clip(cur_r + r_delta, 0.02, 0.98)))
-            cur_m = float(mat.get_principled_shader_value("Metallic"))
-            mat.set_principled_shader_value("Metallic", float(np.clip(cur_m + m_delta, 0.0, 1.0)))
-        except Exception:
-            pass
-    return root
+    bproc_meshes = []
+    for mo in mesh_objs:
+        bm = bproc.types.MeshObject(mo)
+        bm.set_cp("category_id", int(obj_spec["instance_id"]))
+        for mat in bm.get_materials():
+            try:
+                cur_r = float(mat.get_principled_shader_value("Roughness"))
+                mat.set_principled_shader_value("Roughness", float(np.clip(cur_r + r_delta, 0.08, 0.92)))
+                cur_m = float(mat.get_principled_shader_value("Metallic"))
+                mat.set_principled_shader_value("Metallic", float(np.clip(cur_m + m_delta, 0.0, 0.5)))
+            except Exception:
+                pass
+        bproc_meshes.append(bm)
+    return bproc_meshes
 
 
-def _setup_lighting(lighting_spec: dict) -> None:
+def _aim_light_at(light_obj, target_xyz: list) -> None:
+    direction = mathutils.Vector(target_xyz) - light_obj.location
+    rot_quat = direction.to_track_quat("-Z", "Y")
+    light_obj.rotation_euler = rot_quat.to_euler()
+
+
+def _setup_lighting(scene_spec: dict) -> None:
+    lighting_spec = scene_spec["lighting"]
+    shelf_spec = scene_spec["shelf"]
+    cam_spec = scene_spec["camera"]
+    target_pt = cam_spec["look_at"]
+
+    # Bright, neutral-to-Kelvin world ambient fill
     hdri = lighting_spec.get("hdri_path")
     if hdri and Path(hdri).exists():
         bproc.world.set_world_background_hdr_img(hdri, strength=float(lighting_spec["ambient_strength"]))
@@ -144,28 +196,55 @@ def _setup_lighting(lighting_spec: dict) -> None:
         bg = world.node_tree.nodes.get("Background")
         if bg:
             bg.inputs[0].default_value = (amb[0], amb[1], amb[2], 1.0)
-            bg.inputs[1].default_value = float(lighting_spec["ambient_strength"])
+            bg.inputs[1].default_value = max(0.55, float(lighting_spec["ambient_strength"]))
 
-    for l_spec in lighting_spec["lights"]:
-        light = bproc.types.Light()
-        light.set_type("AREA")
-        light.set_location(l_spec["position"])
-        light.set_color(l_spec["color_rgb"])
-        energy = float(l_spec["intensity"]) * (90.0 if l_spec["kind"] == "area_overhead" else 30.0)
-        light.set_energy(energy)
-        if l_spec["kind"] == "strip_undershelf":
-            light.blender_obj.data.shape = "RECTANGLE"
-            light.blender_obj.data.size = 1.0
-            light.blender_obj.data.size_y = 0.05
-        else:
-            light.blender_obj.data.size = 0.8
+    # 1. Overhead lab/aisle softbox panels positioned in FRONT of the shelf, aimed INTO the shelf bay
+    base_rgb = lighting_spec["ambient_rgb"]
+    key_energy = 140.0 * float(lighting_spec["lights"][0]["intensity"])
+    key = bproc.types.Light()
+    key.set_type("AREA")
+    key.set_location([0.15, 1.35, 2.25])
+    key.set_color(base_rgb)
+    key.set_energy(key_energy)
+    key.blender_obj.data.shape = "RECTANGLE"
+    key.blender_obj.data.size = 1.6
+    key.blender_obj.data.size_y = 0.8
+    _aim_light_at(key.blender_obj, target_pt)
+
+    # 2. Soft front-side fill light representing adjacent lab/warehouse lighting
+    fill = bproc.types.Light()
+    fill.set_type("AREA")
+    fill.set_location([-1.25, 1.55, 1.45])
+    fill.set_color(base_rgb)
+    fill.set_energy(key_energy * 0.55)
+    fill.blender_obj.data.shape = "RECTANGLE"
+    fill.blender_obj.data.size = 1.2
+    fill.blender_obj.data.size_y = 0.8
+    _aim_light_at(fill.blender_obj, target_pt)
+
+    # 3. Clean under-shelf LED strip directly inside each tier (creates crisp white-on-white contact shadows)
+    tier_spacing = float(shelf_spec["tier_spacing"])
+    sw = float(shelf_spec["shelf_width"])
+    sd = float(shelf_spec["shelf_depth"])
+    for idx, tz in enumerate(shelf_spec["tier_top_z"]):
+        strip = bproc.types.Light()
+        strip.set_type("AREA")
+        strip.set_location([0.0, sd * 0.26, tz + tier_spacing - 0.042])
+        strip.set_color(base_rgb)
+        strip.set_energy(18.0 * float(lighting_spec["lights"][0]["intensity"]))
+        strip.blender_obj.data.shape = "RECTANGLE"
+        strip.blender_obj.data.size = sw * 0.88
+        strip.blender_obj.data.size_y = 0.04
+        # Aim slightly backward and downward into the shelf bay
+        _aim_light_at(strip.blender_obj, [0.0, -sd * 0.12, tz])
 
 
 def _render_scene(scene_spec: dict, manifest: dict, out_dir: Path) -> None:
     bproc.clean_up(clean_up_camera=True)
     _configure_cycles(manifest)
 
-    # 1. Build white shelf geometry
+    # 1. Build bright robot-cell room enclosure + white shelf geometry
+    _build_robot_cell_enclosure(scene_spec["shelf"])
     for part in scene_spec["shelf"]["parts"]:
         box = _create_box(
             name=part["name"],
@@ -176,13 +255,13 @@ def _render_scene(scene_spec: dict, manifest: dict, out_dir: Path) -> None:
             metallic=part["metallic"],
             category_id=0,
         )
-        if manifest.get("use_physics_drop", True) and part.get("is_collider", True):
+        if manifest.get("use_physics_drop", False) and part.get("is_collider", True):
             box.enable_rigidbody(active=False, collision_shape="BOX")
 
-    # 2. Import target .glb/.gltf models & distractors
+    # 2. Import target .glb/.gltf models (preserving all 6 textures) & distractors
     for obj_spec in scene_spec["objects"]:
         if obj_spec["model_path"]:
-            obj = _import_gltf_object(obj_spec)
+            _import_gltf_group(obj_spec)
         else:
             sx, sy, sz = obj_spec["procedural_size"]
             px, py, pz = obj_spec["position"]
@@ -197,20 +276,10 @@ def _render_scene(scene_spec: dict, manifest: dict, out_dir: Path) -> None:
             )
             obj.set_rotation_euler([0.0, 0.0, float(obj_spec["yaw_rad"])])
 
-        if manifest.get("use_physics_drop", True):
-            obj.enable_rigidbody(active=True, collision_shape="CONVEX_HULL")
+    # 3. Setup aimed robot-cell + in-bay white-shelf lighting
+    _setup_lighting(scene_spec)
 
-    if manifest.get("use_physics_drop", True):
-        bproc.object.simulate_physics_and_fix_final_poses(
-            min_simulation_time=0.4,
-            max_simulation_time=1.5,
-            check_object_interval=0.2,
-        )
-
-    # 3. Setup lighting
-    _setup_lighting(scene_spec["lighting"])
-
-    # 4. Setup camera
+    # 4. Setup robot arm wrist camera
     cam = scene_spec["camera"]
     res = manifest["resolution"]
     fov_rad = math.radians(float(cam["fov_deg"]))

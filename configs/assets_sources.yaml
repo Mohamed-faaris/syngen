@@ -1,0 +1,26 @@
+# Config-driven Open-Licensed (CC0) 3D Models & HDRI Sources
+# Run: uv run python scripts/download_assets.py --config configs/assets_sources.yaml
+
+output_models_dir: "assets/models/distractors"
+output_hdris_dir: "assets/hdris"
+
+# Optional direct .glb URLs (add any internal/public .glb links here)
+direct_glb: []
+
+# Poly Haven CC0 3D Models (fetched via public API, packed into single .glb files)
+polyhaven_models:
+  - asset_id: "russian_food_cans_01"
+    resolution: "1k"
+    filename: "food_cans_ph.glb"
+  - asset_id: "food_apple_01"
+    resolution: "1k"
+    filename: "apple_ph.glb"
+  - asset_id: "lemon"
+    resolution: "1k"
+    filename: "lemon_ph.glb"
+
+# Poly Haven CC0 Indoor HDRIs for realistic Cycles shelf reflections
+polyhaven_hdris:
+  - asset_id: "studio_small_09"
+    resolution: "1k"
+    filename: "studio_small_09_1k.hdr"

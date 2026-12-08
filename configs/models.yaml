@@ -64,3 +64,18 @@ distractors:
       target_height_m: 0.21
       up_axis: "Y"
       instances_per_scene: {min: 0, max: 1}
+    - name: "food_cans_ph"
+      path: "../assets/models/distractors/food_cans_ph.glb"
+      target_height_m: 0.11
+      up_axis: "Y"
+      instances_per_scene: {min: 0, max: 2}
+    - name: "apple_ph"
+      path: "../assets/models/distractors/apple_ph.glb"
+      target_height_m: 0.08
+      up_axis: "Y"
+      instances_per_scene: {min: 0, max: 2}
+    - name: "lemon_ph"
+      path: "../assets/models/distractors/lemon_ph.glb"
+      target_height_m: 0.065
+      up_axis: "Y"
+      instances_per_scene: {min: 0, max: 2}

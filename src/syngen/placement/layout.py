@@ -1,4 +1,4 @@
-"""Collision-free shelf object layout, stacking, distractors, and camera pose sampler."""
+"""Collision-free 3D shelf object layout, stacking, distractors, and robot-arm camera sampler."""
 
 from __future__ import annotations
 
@@ -56,22 +56,56 @@ class ScenePlan:
     camera: Optional[CameraPose] = None
 
 
+# 3D occupied box record: (cx, cy, z_min, z_max, width_x, depth_y)
+OccupiedBox3D = Tuple[float, float, float, float, float, float]
+
+
 def _rotated_footprint(sx: float, sy: float, yaw: float) -> Tuple[float, float]:
     c = abs(math.cos(yaw))
     s = abs(math.sin(yaw))
     return (sx * c + sy * s, sx * s + sy * c)
 
 
-def _overlaps_2d(
+def _within_shelf_bounds(
     x: float,
     y: float,
-    w: float,
-    d: float,
-    occupied: List[Tuple[float, float, float, float]],
-    spacing: float,
+    z_min: float,
+    z_max: float,
+    fw: float,
+    fd: float,
+    shelf: ShelfSceneGeometry,
+    board_thickness: float,
+    tier_z: float,
+    edge_margin: float,
 ) -> bool:
-    for ox, oy, ow, od in occupied:
-        if abs(x - ox) < 0.5 * (w + ow) + spacing and abs(y - oy) < 0.5 * (d + od) + spacing:
+    half_x = 0.5 * shelf.shelf_width - edge_margin
+    half_y = 0.5 * shelf.shelf_depth - edge_margin
+    max_z = tier_z + shelf.tier_spacing - board_thickness - 0.012
+    if abs(x) + 0.5 * fw > half_x:
+        return False
+    if abs(y) + 0.5 * fd > half_y:
+        return False
+    if z_min < tier_z - 1e-4 or z_max > max_z:
+        return False
+    return True
+
+
+def _overlaps_3d(
+    x: float,
+    y: float,
+    z_min: float,
+    z_max: float,
+    fw: float,
+    fd: float,
+    occupied: List[OccupiedBox3D],
+    spacing: float,
+    z_eps: float = 1e-3,
+) -> bool:
+    """Return True if the candidate 3D AABB intersects any occupied 3D box (with XY spacing)."""
+    for ox, oy, oz0, oz1, ow, od in occupied:
+        if z_max <= oz0 + z_eps or z_min >= oz1 - z_eps:
+            continue
+        if abs(x - ox) < 0.5 * (fw + ow) + spacing and abs(y - oy) < 0.5 * (fd + od) + spacing:
             return True
     return False
 
@@ -93,22 +127,26 @@ def plan_scene(
     loaded_targets: Dict[str, LoadedMesh],
     loaded_distractors: Dict[str, LoadedMesh],
 ) -> ScenePlan:
-    """Create a complete, deterministic ScenePlan for one rendered frame."""
+    """Create a complete, deterministic, 3D collision-free ScenePlan for one rendered frame."""
     rng = np.random.default_rng(seed)
     shelf = build_shelf_geometry(env_preset, rng)
     lighting = sample_scene_lighting(env_preset, cfg.randomization.lighting, shelf.tier_top_z, rng)
 
     p_cfg = cfg.randomization.placement
-    occupied_by_tier: Dict[int, List[Tuple[float, float, float, float]]] = {
+    board_t = env_preset.shelf.board_thickness_m
+    occupied_by_tier: Dict[int, List[OccupiedBox3D]] = {
         i: [] for i in range(len(shelf.tier_top_z))
     }
-    # Pre-register shelf dividers so boxes never intersect dividers
+
+    # Pre-register shelf dividers in 3D so neither ground nor stacked objects ever intersect them
     if env_preset.shelf.has_dividers and env_preset.shelf.divider_count > 0:
-        for tier_i in range(len(shelf.tier_top_z)):
+        div_h = min(0.09, shelf.tier_spacing * 0.28)
+        for tier_i, tz in enumerate(shelf.tier_top_z):
             for d_idx in range(1, env_preset.shelf.divider_count + 1):
                 frac = d_idx / (env_preset.shelf.divider_count + 1)
                 x_div = -0.5 * shelf.shelf_width + frac * shelf.shelf_width
-                occupied_by_tier[tier_i].append((x_div, 0.0, 0.015, shelf.shelf_depth))
+                occupied_by_tier[tier_i].append((x_div, 0.0, tz, tz + div_h, 0.016, shelf.shelf_depth))
+
     objects: List[PlacedObject] = []
     next_instance_id = 1
 
@@ -117,45 +155,48 @@ def plan_scene(
     active_tiers = list(range(len(shelf.tier_top_z)))
     row_aligned = rng.random() < p_cfg.row_alignment_prob
 
-    # 1. Place target 3D models concentrated on the focused shelf bay
+    # 1. Place target 3D models on the focused shelf bay with strict 3D collision checks
     for t_cfg in cfg.models.target_models:
         mesh = loaded_targets[t_cfg.name]
         ext = tuple(float(v) for v in mesh.extents)
         count = int(rng.integers(t_cfg.instances_per_scene.min, t_cfg.instances_per_scene.max + 1))
-        placed_targets_this_model: List[Tuple[int, PlacedObject]] = []
-        # Cluster targets within a reachable bay zone so the wrist camera frames multiple boxes
+        placed_targets_this_model: List[Tuple[int, PlacedObject, int]] = []  # (tier, obj, stack_level)
         bay_center_x = float(rng.uniform(-0.22 * shelf.shelf_width, 0.22 * shelf.shelf_width))
         bay_half_span = min(0.28, 0.35 * shelf.shelf_width)
 
         for _ in range(count):
             tier_idx = focus_tier
             tier_z = shelf.tier_top_z[tier_idx]
-            max_clear_h = shelf.tier_spacing - env_preset.shelf.board_thickness_m - 0.01
+            max_clear_h = shelf.tier_spacing - board_t - 0.015
 
-            # Optional stacking onto an already-placed identical box
+            # Optional stacking onto an already-placed upright box (checked in 3D!)
             stacked = False
-            if (
-                t_cfg.allow_stacking
-                and t_cfg.max_stack_height > 1
-                and placed_targets_this_model
-                and ext[2] * 2.0 < max_clear_h
-                and rng.random() < 0.25
-            ):
-                base_tier, base_obj = placed_targets_this_model[int(rng.integers(0, len(placed_targets_this_model)))]
-                stack_z = base_obj.position[2] + base_obj.extents[2]
-                if stack_z + ext[2] < shelf.tier_top_z[base_tier] + max_clear_h:
-                    yaw = base_obj.yaw_rad + math.radians(float(rng.uniform(-6.0, 6.0)))
+            stack_candidates = [
+                (bt, bo, lvl)
+                for (bt, bo, lvl) in placed_targets_this_model
+                if lvl < t_cfg.max_stack_height and abs(bo.roll_rad) < 1e-3 and abs(bo.pitch_rad) < 1e-3
+            ]
+            if t_cfg.allow_stacking and stack_candidates and rng.random() < 0.25:
+                base_tier, base_obj, base_lvl = stack_candidates[int(rng.integers(0, len(stack_candidates)))]
+                stack_z0 = base_obj.position[2] + base_obj.extents[2]
+                stack_z1 = stack_z0 + ext[2]
+                yaw = base_obj.yaw_rad + math.radians(float(rng.uniform(-5.0, 5.0)))
+                sx = base_obj.position[0] + float(rng.uniform(-0.005, 0.005))
+                sy = base_obj.position[1] + float(rng.uniform(-0.005, 0.005))
+                fw, fd = _rotated_footprint(ext[0], ext[1], yaw)
+                if _within_shelf_bounds(
+                    sx, sy, stack_z0, stack_z1, fw, fd, shelf, board_t, shelf.tier_top_z[base_tier], p_cfg.edge_margin_m
+                ) and not _overlaps_3d(
+                    sx, sy, stack_z0, stack_z1, fw, fd, occupied_by_tier[base_tier], p_cfg.min_spacing_m
+                ):
+                    occupied_by_tier[base_tier].append((sx, sy, stack_z0, stack_z1, fw, fd))
                     obj = PlacedObject(
                         instance_id=next_instance_id,
                         class_id=t_cfg.class_id,
                         name=t_cfg.name,
                         is_target=True,
                         model_path=t_cfg.path,
-                        position=(
-                            base_obj.position[0] + float(rng.uniform(-0.006, 0.006)),
-                            base_obj.position[1] + float(rng.uniform(-0.006, 0.006)),
-                            stack_z,
-                        ),
+                        position=(sx, sy, stack_z0),
                         yaw_rad=yaw,
                         scale=t_cfg.scale,
                         target_height_m=t_cfg.target_height_m,
@@ -166,6 +207,7 @@ def plan_scene(
                         pbr_value_scale=float(rng.uniform(*t_cfg.pbr_jitter.base_color_value_scale)),
                     )
                     objects.append(obj)
+                    placed_targets_this_model.append((base_tier, obj, base_lvl + 1))
                     next_instance_id += 1
                     stacked = True
 
@@ -173,30 +215,38 @@ def plan_scene(
                 continue
 
             # Place directly on the focused shelf bay with diverse 3D orientations
-            for _attempt in range(50):
+            for _attempt in range(60):
                 yaw = math.radians(float(rng.uniform(-10.0, 10.0))) if row_aligned else _sample_yaw(cfg, rng)
                 roll_rad, pitch_rad = 0.0, 0.0
                 eff_ext = ext
                 r_orient = rng.random()
                 if not row_aligned and r_orient < p_cfg.lying_flat_prob:
-                    # Lying flat on front or back face (swap Y and Z)
                     roll_rad = float(rng.choice([-0.5 * math.pi, 0.5 * math.pi]))
                     eff_ext = (ext[0], ext[2], ext[1])
                 elif not row_aligned and r_orient < p_cfg.lying_flat_prob + p_cfg.side_lying_prob:
-                    # Lying on narrow side (swap X and Z)
                     pitch_rad = float(rng.choice([-0.5 * math.pi, 0.5 * math.pi]))
                     eff_ext = (ext[2], ext[1], ext[0])
 
+                if eff_ext[2] > max_clear_h:
+                    continue
+
                 fw, fd = _rotated_footprint(eff_ext[0], eff_ext[1], yaw)
-                half_x = max(0.01, 0.5 * shelf.shelf_width - p_cfg.edge_margin_m - 0.5 * fw)
-                half_y = max(0.01, 0.5 * shelf.shelf_depth - p_cfg.edge_margin_m - 0.5 * fd)
+                half_x = 0.5 * shelf.shelf_width - p_cfg.edge_margin_m - 0.5 * fw
+                half_y = 0.5 * shelf.shelf_depth - p_cfg.edge_margin_m - 0.5 * fd
+                if half_x <= 0.005 or half_y <= 0.005:
+                    continue
+
                 x_lo = max(-half_x, bay_center_x - bay_half_span)
                 x_hi = min(half_x, bay_center_x + bay_half_span)
                 x = float(rng.uniform(x_lo, x_hi)) if x_hi > x_lo else float(rng.uniform(-half_x, half_x))
                 y_raw = float(rng.uniform(-half_y, half_y))
                 y = float(np.clip(y_raw * (1.0 - p_cfg.front_bias) + half_y * p_cfg.front_bias, -half_y, half_y))
-                if not _overlaps_2d(x, y, fw, fd, occupied_by_tier[tier_idx], p_cfg.min_spacing_m):
-                    occupied_by_tier[tier_idx].append((x, y, fw, fd))
+                z0, z1 = tier_z, tier_z + eff_ext[2]
+
+                if _within_shelf_bounds(
+                    x, y, z0, z1, fw, fd, shelf, board_t, tier_z, p_cfg.edge_margin_m
+                ) and not _overlaps_3d(x, y, z0, z1, fw, fd, occupied_by_tier[tier_idx], p_cfg.min_spacing_m):
+                    occupied_by_tier[tier_idx].append((x, y, z0, z1, fw, fd))
                     obj = PlacedObject(
                         instance_id=next_instance_id,
                         class_id=t_cfg.class_id,
@@ -216,11 +266,11 @@ def plan_scene(
                         pbr_value_scale=float(rng.uniform(*t_cfg.pbr_jitter.base_color_value_scale)),
                     )
                     objects.append(obj)
-                    placed_targets_this_model.append((tier_idx, obj))
+                    placed_targets_this_model.append((tier_idx, obj, 1))
                     next_instance_id += 1
                     break
 
-    # 2. Place procedural white/blue hard-negative distractors & optional custom distractor models
+    # 2. Place procedural & real 3D retail distractors with strict 3D collision checks
     d_cfg = cfg.models.distractors
     if d_cfg.enabled:
         proc = d_cfg.procedural_hard_negatives
@@ -228,7 +278,7 @@ def plan_scene(
             min_d, max_d = proc.count_range
             scaled_max = max(min_d, int(round(max_d * env_preset.clutter_multiplier)))
             num_dist = int(rng.integers(min_d, scaled_max + 1)) if scaled_max > min_d else min_d
-            max_clear_h = shelf.tier_spacing - env_preset.shelf.board_thickness_m - 0.02
+            max_clear_h = shelf.tier_spacing - board_t - 0.02
 
             for d_idx in range(num_dist):
                 tier_idx = int(rng.choice(active_tiers))
@@ -237,15 +287,20 @@ def plan_scene(
                 h = float(min(max_clear_h, rng.uniform(*proc.size_range_m.height)))
                 d = float(rng.uniform(*proc.size_range_m.depth))
                 color = proc.color_palette_rgb[int(rng.integers(0, len(proc.color_palette_rgb)))]
-                for _attempt in range(25):
-                    yaw = math.radians(float(rng.uniform(-15.0, 15.0)))
+                for _attempt in range(30):
+                    yaw = math.radians(float(rng.uniform(-20.0, 20.0)))
                     fw, fd = _rotated_footprint(w, d, yaw)
-                    half_x = max(0.01, 0.5 * shelf.shelf_width - p_cfg.edge_margin_m - 0.5 * fw)
-                    half_y = max(0.01, 0.5 * shelf.shelf_depth - p_cfg.edge_margin_m - 0.5 * fd)
+                    half_x = 0.5 * shelf.shelf_width - p_cfg.edge_margin_m - 0.5 * fw
+                    half_y = 0.5 * shelf.shelf_depth - p_cfg.edge_margin_m - 0.5 * fd
+                    if half_x <= 0.005 or half_y <= 0.005:
+                        continue
                     x = float(rng.uniform(-half_x, half_x))
                     y = float(rng.uniform(-half_y, half_y))
-                    if not _overlaps_2d(x, y, fw, fd, occupied_by_tier[tier_idx], p_cfg.min_spacing_m):
-                        occupied_by_tier[tier_idx].append((x, y, fw, fd))
+                    z0, z1 = tier_z, tier_z + h
+                    if _within_shelf_bounds(
+                        x, y, z0, z1, fw, fd, shelf, board_t, tier_z, p_cfg.edge_margin_m
+                    ) and not _overlaps_3d(x, y, z0, z1, fw, fd, occupied_by_tier[tier_idx], p_cfg.min_spacing_m):
+                        occupied_by_tier[tier_idx].append((x, y, z0, z1, fw, fd))
                         objects.append(
                             PlacedObject(
                                 instance_id=0,
@@ -274,18 +329,23 @@ def plan_scene(
                 )
             )
             for _ in range(d_count):
-                # Place 75% on the focused shelf bay so distractors appear alongside target boxes
                 tier_idx = focus_tier if (rng.random() < 0.75 or len(active_tiers) == 1) else int(rng.choice(active_tiers))
                 tier_z = shelf.tier_top_z[tier_idx]
-                for _attempt in range(30):
+                for _attempt in range(40):
                     yaw = math.radians(float(rng.uniform(-40.0, 40.0)))
-                    fw, fd = _rotated_footprint(ext[0], ext[1], yaw)
-                    half_x = max(0.01, 0.5 * shelf.shelf_width - p_cfg.edge_margin_m - 0.5 * fw)
-                    half_y = max(0.01, 0.5 * shelf.shelf_depth - p_cfg.edge_margin_m - 0.5 * fd)
+                    # Extra 10% safety padding on complex organic/bag meshes so curved edges never clip
+                    fw, fd = _rotated_footprint(ext[0] * 1.10, ext[1] * 1.10, yaw)
+                    half_x = 0.5 * shelf.shelf_width - p_cfg.edge_margin_m - 0.5 * fw
+                    half_y = 0.5 * shelf.shelf_depth - p_cfg.edge_margin_m - 0.5 * fd
+                    if half_x <= 0.005 or half_y <= 0.005:
+                        continue
                     x = float(rng.uniform(-half_x, half_x))
                     y = float(rng.uniform(-half_y, half_y))
-                    if not _overlaps_2d(x, y, fw, fd, occupied_by_tier[tier_idx], p_cfg.min_spacing_m):
-                        occupied_by_tier[tier_idx].append((x, y, fw, fd))
+                    z0, z1 = tier_z, tier_z + ext[2]
+                    if _within_shelf_bounds(
+                        x, y, z0, z1, fw, fd, shelf, board_t, tier_z, p_cfg.edge_margin_m
+                    ) and not _overlaps_3d(x, y, z0, z1, fw, fd, occupied_by_tier[tier_idx], p_cfg.min_spacing_m):
+                        occupied_by_tier[tier_idx].append((x, y, z0, z1, fw, fd))
                         objects.append(
                             PlacedObject(
                                 instance_id=0,
@@ -303,7 +363,7 @@ def plan_scene(
                         )
                         break
 
-    # 3. Sample camera pose looking toward the placed targets (or shelf center)
+    # 3. Sample robot arm wrist camera pose looking toward the placed targets
     cam_cfg = cfg.randomization.camera
     target_positions = [
         (o.position[0], o.position[1], o.position[2] + 0.5 * o.extents[2])
@@ -329,13 +389,12 @@ def plan_scene(
     azim = math.radians(float(rng.uniform(*cam_cfg.azimuth_deg_range)))
     elev = math.radians(float(rng.uniform(*cam_cfg.elevation_deg_range)))
     cam_x = float(look_at[0] + dist * math.cos(elev) * math.sin(azim))
-    # Keep robot wrist camera clearly in front of the shelf lip and strictly below the upper shelf underside
     min_cam_y = 0.5 * shelf.shelf_depth + 0.14
     cam_y = float(max(min_cam_y, look_at[1] + dist * math.cos(elev) * math.cos(azim)))
     tier_floor_z = shelf.tier_top_z[focus_tier]
-    upper_board_bottom_z = tier_floor_z + shelf.tier_spacing - env_preset.shelf.board_thickness_m
+    upper_board_bottom_z = tier_floor_z + shelf.tier_spacing - board_t
     raw_cam_z = float(look_at[2] + dist * math.sin(elev))
-    # Ensure unobstructed line-of-sight into the shelf bay without clipping the upper shelf board
+    # Keep robot wrist camera clear of the upper shelf underside
     cam_z = float(np.clip(raw_cam_z, tier_floor_z + 0.06, upper_board_bottom_z - 0.045))
 
     camera = CameraPose(

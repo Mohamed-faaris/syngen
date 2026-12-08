@@ -120,18 +120,38 @@ def _world_bbox_of_meshes(mesh_objs: list) -> tuple:
     return arr.min(axis=0), arr.max(axis=0)
 
 
+_IMPORT_COUNTER = 0
+
+
 def _import_gltf_group(obj_spec: dict) -> list:
     """Import a multi-material .glb/.gltf preserving every face texture & UV intact."""
-    before = set(bpy.data.objects)
+    global _IMPORT_COUNTER
+    _IMPORT_COUNTER += 1
+    unique_tag = f"imp{_IMPORT_COUNTER}_{obj_spec['name']}"
+
+    before_objs = set(bpy.data.objects)
+    before_mats = set(bpy.data.materials)
+    before_imgs = set(bpy.data.images)
+
     bpy.ops.import_scene.gltf(filepath=obj_spec["model_path"])
-    new_objs = [o for o in bpy.data.objects if o not in before]
+
+    new_objs = [o for o in bpy.data.objects if o not in before_objs]
+    # Immediately namespace every newly imported material and image so later .glb imports
+    # (e.g., doritos_pack.glb vs iyzubox_model_hd.glb both using "Image_0") never collide!
+    for img in list(bpy.data.images):
+        if img not in before_imgs:
+            img.name = f"{unique_tag}_{img.name}"
+    for mat in list(bpy.data.materials):
+        if mat not in before_mats:
+            mat.name = f"{unique_tag}_{mat.name}"
+
     mesh_objs = [o for o in new_objs if o.type == "MESH"]
     if not mesh_objs:
         raise RuntimeError(f"No mesh objects imported from {obj_spec['model_path']}")
 
     # Parent all top-level imported nodes under one control Empty so textures & materials stay untouched
     roots = [o for o in new_objs if o.parent is None or o.parent not in new_objs]
-    pivot = bpy.data.objects.new(f"pivot_{obj_spec['name']}_{obj_spec['instance_id']}", None)
+    pivot = bpy.data.objects.new(f"pivot_{unique_tag}", None)
     bpy.context.scene.collection.objects.link(pivot)
     for r in roots:
         r.parent = pivot
@@ -260,6 +280,13 @@ def _setup_lighting(scene_spec: dict) -> None:
 
 def _render_scene(scene_spec: dict, manifest: dict, out_dir: Path) -> None:
     bproc.clean_up(clean_up_camera=True)
+    # Purge orphan images/materials so generic names like "Image_0" never bleed across frames
+    for img in list(bpy.data.images):
+        if img.users == 0:
+            bpy.data.images.remove(img)
+    for mat in list(bpy.data.materials):
+        if mat.users == 0:
+            bpy.data.materials.remove(mat)
     _configure_cycles(manifest)
 
     # 1. Build bright robot-cell room enclosure + white shelf geometry

@@ -36,7 +36,7 @@ def _configure_cycles(manifest: dict) -> None:
         scene.view_settings.view_transform = "AgX"
     except Exception:
         scene.view_settings.view_transform = "Filmic"
-    scene.view_settings.exposure = 0.25
+    scene.view_settings.exposure = -0.35
 
     device = manifest.get("device", "auto").lower()
     if device == "cpu":

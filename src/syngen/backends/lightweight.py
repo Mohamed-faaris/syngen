@@ -546,8 +546,12 @@ class LightweightBackend(RenderBackend):
         for plan in plans:
             items = self._collect_drawables(plan)
             if self._active_engine == "pyrender":
-                yield self._render_pyrender(items, plan)
-                continue
+                try:
+                    yield self._render_pyrender(items, plan)
+                    continue
+                except Exception:
+                    # Graceful fallback when PyOpenGL / EGL fails at texture upload time
+                    self._active_engine = "software"
 
             rgb, mask, unocc = self._software.render(
                 items=items,

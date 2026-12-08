@@ -30,13 +30,13 @@ def _configure_cycles(manifest: dict) -> None:
         denoiser_map = {"OPENIMAGEDENOISE": "INTEL", "OIDN": "INTEL", "INTEL": "INTEL", "OPTIX": "OPTIX"}
         bproc.renderer.set_denoiser(denoiser_map.get(raw_denoiser, "INTEL"))
 
-    # Natural Filmic / AgX color management so white shelves look crisp without clipping
+    # Natural AgX color management calibrated so white shelves never clip or wash out
     scene = bpy.context.scene
     try:
         scene.view_settings.view_transform = "AgX"
     except Exception:
         scene.view_settings.view_transform = "Filmic"
-    scene.view_settings.exposure = -0.35
+    scene.view_settings.exposure = -0.65
 
     device = manifest.get("device", "auto").lower()
     if device == "cpu":
@@ -143,7 +143,11 @@ def _import_gltf_group(obj_spec: dict) -> list:
         scale = float(obj_spec["target_height_m"]) / cur_h
 
     pivot.scale = (scale, scale, scale)
-    pivot.rotation_euler = (0.0, 0.0, float(obj_spec["yaw_rad"]))
+    pivot.rotation_euler = (
+        float(obj_spec.get("roll_rad", 0.0)),
+        float(obj_spec.get("pitch_rad", 0.0)),
+        float(obj_spec.get("yaw_rad", 0.0)),
+    )
 
     vmin, vmax = _world_bbox_of_meshes(mesh_objs)
     cx = 0.5 * (vmin[0] + vmax[0])
@@ -184,8 +188,9 @@ def _setup_lighting(scene_spec: dict) -> None:
     shelf_spec = scene_spec["shelf"]
     cam_spec = scene_spec["camera"]
     target_pt = cam_spec["look_at"]
+    rng = np.random.default_rng(int(scene_spec.get("seed", 42)) + 313)
 
-    # Bright, neutral-to-Kelvin world ambient fill
+    # Calibrated world ambient fill (kept modest so contact shadows stay crisp)
     hdri = lighting_spec.get("hdri_path")
     if hdri and Path(hdri).exists():
         bproc.world.set_world_background_hdr_img(hdri, strength=float(lighting_spec["ambient_strength"]))
@@ -196,47 +201,55 @@ def _setup_lighting(scene_spec: dict) -> None:
         bg = world.node_tree.nodes.get("Background")
         if bg:
             bg.inputs[0].default_value = (amb[0], amb[1], amb[2], 1.0)
-            bg.inputs[1].default_value = max(0.55, float(lighting_spec["ambient_strength"]))
+            bg.inputs[1].default_value = float(np.clip(lighting_spec["ambient_strength"], 0.06, 0.30))
 
-    # 1. Overhead lab/aisle softbox panels positioned in FRONT of the shelf, aimed INTO the shelf bay
+    # Vary lighting rig per frame (overhead, strong left/right directional, dim bay, or warm/cool LED)
     base_rgb = lighting_spec["ambient_rgb"]
-    key_energy = 140.0 * float(lighting_spec["lights"][0]["intensity"])
+    base_int = float(lighting_spec["lights"][0]["intensity"])
+    key_x = float(rng.uniform(-1.35, 1.35))
+    key_y = float(rng.uniform(0.95, 1.75))
+    key_z = float(rng.uniform(1.65, 2.45))
+    key_energy = float(rng.uniform(22.0, 62.0)) * base_int
+
     key = bproc.types.Light()
     key.set_type("AREA")
-    key.set_location([0.15, 1.35, 2.25])
+    key.set_location([key_x, key_y, key_z])
     key.set_color(base_rgb)
     key.set_energy(key_energy)
     key.blender_obj.data.shape = "RECTANGLE"
-    key.blender_obj.data.size = 1.6
-    key.blender_obj.data.size_y = 0.8
+    key.blender_obj.data.size = float(rng.uniform(0.7, 1.4))
+    key.blender_obj.data.size_y = float(rng.uniform(0.4, 0.9))
     _aim_light_at(key.blender_obj, target_pt)
 
-    # 2. Soft front-side fill light representing adjacent lab/warehouse lighting
-    fill = bproc.types.Light()
-    fill.set_type("AREA")
-    fill.set_location([-1.25, 1.55, 1.45])
-    fill.set_color(base_rgb)
-    fill.set_energy(key_energy * 0.55)
-    fill.blender_obj.data.shape = "RECTANGLE"
-    fill.blender_obj.data.size = 1.2
-    fill.blender_obj.data.size_y = 0.8
-    _aim_light_at(fill.blender_obj, target_pt)
+    # Optional soft opposite-side fill light (omitted on ~35% of frames for dramatic directional shadows)
+    if rng.random() < 0.65:
+        fill = bproc.types.Light()
+        fill.set_type("AREA")
+        fill.set_location([-np.sign(key_x or 1.0) * float(rng.uniform(0.9, 1.6)), 1.45, float(rng.uniform(1.1, 1.9))])
+        fill.set_color(base_rgb)
+        fill.set_energy(key_energy * float(rng.uniform(0.18, 0.42)))
+        fill.blender_obj.data.shape = "RECTANGLE"
+        fill.blender_obj.data.size = 1.0
+        fill.blender_obj.data.size_y = 0.6
+        _aim_light_at(fill.blender_obj, target_pt)
 
-    # 3. Clean under-shelf LED strip directly inside each tier (creates crisp white-on-white contact shadows)
-    tier_spacing = float(shelf_spec["tier_spacing"])
-    sw = float(shelf_spec["shelf_width"])
-    sd = float(shelf_spec["shelf_depth"])
-    for idx, tz in enumerate(shelf_spec["tier_top_z"]):
-        strip = bproc.types.Light()
-        strip.set_type("AREA")
-        strip.set_location([0.0, sd * 0.26, tz + tier_spacing - 0.042])
-        strip.set_color(base_rgb)
-        strip.set_energy(18.0 * float(lighting_spec["lights"][0]["intensity"]))
-        strip.blender_obj.data.shape = "RECTANGLE"
-        strip.blender_obj.data.size = sw * 0.88
-        strip.blender_obj.data.size_y = 0.04
-        # Aim slightly backward and downward into the shelf bay
-        _aim_light_at(strip.blender_obj, [0.0, -sd * 0.12, tz])
+    # Optional subtle under-shelf LED strip (only when sampled in lighting_spec)
+    strip_lights = [l for l in lighting_spec["lights"] if l["kind"] == "strip_undershelf"]
+    if strip_lights:
+        tier_spacing = float(shelf_spec["tier_spacing"])
+        sw = float(shelf_spec["shelf_width"])
+        sd = float(shelf_spec["shelf_depth"])
+        strip_int = float(strip_lights[0]["intensity"])
+        for tz in shelf_spec["tier_top_z"]:
+            strip = bproc.types.Light()
+            strip.set_type("AREA")
+            strip.set_location([0.0, sd * 0.24, tz + tier_spacing - 0.042])
+            strip.set_color(strip_lights[0]["color_rgb"])
+            strip.set_energy(float(rng.uniform(3.0, 7.5)) * strip_int)
+            strip.blender_obj.data.shape = "RECTANGLE"
+            strip.blender_obj.data.size = sw * 0.85
+            strip.blender_obj.data.size_y = 0.035
+            _aim_light_at(strip.blender_obj, [0.0, -sd * 0.12, tz])
 
 
 def _render_scene(scene_spec: dict, manifest: dict, out_dir: Path) -> None:

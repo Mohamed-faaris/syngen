@@ -196,6 +196,8 @@ class PlacementRandomizationConfig(BaseModel):
     row_alignment_prob: float = Field(..., ge=0.0, le=1.0)
     yaw_jitter_deg_range: Tuple[float, float]
     full_rotation_prob: float = Field(..., ge=0.0, le=1.0)
+    lying_flat_prob: float = Field(0.20, ge=0.0, le=1.0)
+    side_lying_prob: float = Field(0.15, ge=0.0, le=1.0)
     min_spacing_m: float = Field(..., ge=0.0)
     edge_margin_m: float = Field(..., ge=0.0)
     front_bias: float = Field(..., ge=0.0, le=1.0)

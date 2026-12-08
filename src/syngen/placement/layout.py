@@ -24,6 +24,8 @@ class PlacedObject:
     procedural_size: Optional[Tuple[float, float, float]] = None
     procedural_color_rgb: Optional[Tuple[float, float, float]] = None
     position: Tuple[float, float, float] = (0.0, 0.0, 0.0)   # Base center (x, y, z)
+    roll_rad: float = 0.0
+    pitch_rad: float = 0.0
     yaw_rad: float = 0.0
     scale: float = 1.0
     target_height_m: Optional[float] = None
@@ -170,10 +172,22 @@ def plan_scene(
             if stacked:
                 continue
 
-            # Place directly on the focused shelf bay
+            # Place directly on the focused shelf bay with diverse 3D orientations
             for _attempt in range(50):
-                yaw = math.radians(float(rng.uniform(-8.0, 8.0))) if row_aligned else _sample_yaw(cfg, rng)
-                fw, fd = _rotated_footprint(ext[0], ext[1], yaw)
+                yaw = math.radians(float(rng.uniform(-10.0, 10.0))) if row_aligned else _sample_yaw(cfg, rng)
+                roll_rad, pitch_rad = 0.0, 0.0
+                eff_ext = ext
+                r_orient = rng.random()
+                if not row_aligned and r_orient < p_cfg.lying_flat_prob:
+                    # Lying flat on front or back face (swap Y and Z)
+                    roll_rad = float(rng.choice([-0.5 * math.pi, 0.5 * math.pi]))
+                    eff_ext = (ext[0], ext[2], ext[1])
+                elif not row_aligned and r_orient < p_cfg.lying_flat_prob + p_cfg.side_lying_prob:
+                    # Lying on narrow side (swap X and Z)
+                    pitch_rad = float(rng.choice([-0.5 * math.pi, 0.5 * math.pi]))
+                    eff_ext = (ext[2], ext[1], ext[0])
+
+                fw, fd = _rotated_footprint(eff_ext[0], eff_ext[1], yaw)
                 half_x = max(0.01, 0.5 * shelf.shelf_width - p_cfg.edge_margin_m - 0.5 * fw)
                 half_y = max(0.01, 0.5 * shelf.shelf_depth - p_cfg.edge_margin_m - 0.5 * fd)
                 x_lo = max(-half_x, bay_center_x - bay_half_span)
@@ -190,11 +204,13 @@ def plan_scene(
                         is_target=True,
                         model_path=t_cfg.path,
                         position=(x, y, tier_z),
+                        roll_rad=roll_rad,
+                        pitch_rad=pitch_rad,
                         yaw_rad=yaw,
                         scale=t_cfg.scale,
                         target_height_m=t_cfg.target_height_m,
                         up_axis=t_cfg.up_axis,
-                        extents=ext,
+                        extents=eff_ext,
                         pbr_roughness_delta=float(rng.uniform(*t_cfg.pbr_jitter.roughness_delta)),
                         pbr_metallic_delta=float(rng.uniform(*t_cfg.pbr_jitter.metallic_delta)),
                         pbr_value_scale=float(rng.uniform(*t_cfg.pbr_jitter.base_color_value_scale)),

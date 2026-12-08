@@ -7,11 +7,6 @@ build/
 .venv/
 venv/
 
-# Generated datasets & local binary assets
+# Generated datasets
 outputs/
-assets/hdris/*.hdr
-assets/hdris/*.exr
-assets/models/*
-!assets/models/.gitkeep
-!assets/hdris/.gitkeep
 .DS_Store

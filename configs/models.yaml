@@ -4,8 +4,8 @@
 target_models:
   - name: "iyzu_box"
     class_id: 0
-    path: "../assets/models/iyzubox_model_hd.glb"
-    scale: 1.0                   # Already normalized in meters (60x85x43mm)
+    path: "../assets/models/iyzu_simple_box_85x60x43mm.glb"
+    scale: 0.001                 # Convert mm -> meters (85x60x43mm -> 0.085x0.060x0.043m)
     target_height_m: null
     up_axis: "Y"
     instances_per_scene:

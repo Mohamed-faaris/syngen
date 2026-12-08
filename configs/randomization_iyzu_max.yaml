@@ -1,0 +1,40 @@
+# Full Max Domain Randomization for All-Range, All-FOV, All-Orientation IYZU Detection
+# Grounded in sim-to-real robotic detection best practices (NVIDIA Replicator / BlenderProc DR).
+
+camera:
+  fov_deg_range: [35.0, 85.0]          # Narrow telephoto to wide-angle wrist/aisle lenses
+  distance_m_range: [0.18, 1.15]       # Close pre-grasp (18cm) to wide multi-bay scan (1.15m)
+  azimuth_deg_range: [-55.0, 55.0]     # Extreme left/right angled robot arm approaches
+  elevation_deg_range: [0.0, 48.0]     # Eye-level straight-in to steep top-down view
+  roll_deg_range: [-25.0, 25.0]        # Wide wrist roll variation
+  look_at_jitter_m: [0.08, 0.05, 0.04] # Off-center framing so boxes appear near frame edges too
+
+lighting:
+  color_temp_kelvin_range: [2600, 7000] # Warm tungsten to cool industrial/pharmacy LED
+  overhead_intensity_range: [0.35, 1.45]
+  under_shelf_strip_prob: 0.50
+  under_shelf_intensity_range: [0.12, 0.65]
+  ambient_strength_range: [0.06, 0.30]
+  hdri_dir: "../assets/hdris"
+
+placement:
+  row_alignment_prob: 0.25             # Mix neat facing rows with chaotic orientations
+  yaw_jitter_deg_range: [-45.0, 45.0]
+  full_rotation_prob: 0.70             # Full 360-degree yaw coverage
+  lying_flat_prob: 0.30                # Box lying flat on front/back
+  side_lying_prob: 0.25                # Box resting on narrow side
+  min_spacing_m: 0.008
+  edge_margin_m: 0.03
+  front_bias: 0.50                     # Uniform front, middle, and deep shelf coverage
+
+postprocess:
+  enabled: true
+  white_balance_shift_prob: 0.55
+  white_balance_kelvin_delta: [-450, 450]
+  gaussian_noise_sigma_range: [0.0, 4.5]
+  motion_blur_prob: 0.18
+  motion_blur_kernel_range: [3, 5]
+  jpeg_compression_prob: 0.45
+  jpeg_quality_range: [72, 96]
+  brightness_jitter: [0.88, 1.14]
+  contrast_jitter: [0.88, 1.16]

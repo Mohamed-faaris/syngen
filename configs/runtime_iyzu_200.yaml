@@ -1,0 +1,32 @@
+# Runtime Config: 200-Image Full Cycles Dataset (Auto-GPU on Colab/RunPod, CPU fallback locally)
+
+backend: "blenderproc"
+device: "auto"
+seed: 2026
+num_images: 200
+
+resolution:
+  width: 960
+  height: 540
+
+splits:
+  train: 0.75
+  val: 0.15
+  test: 0.10
+
+lightweight:
+  engine: "auto"
+  ambient_occlusion_strength: 0.35
+  contact_shadow_strength: 0.45
+  contact_shadow_radius_px: 14
+  supersample_factor: 1
+
+blenderproc:
+  blender_executable: "blenderproc"
+  cycles_samples: 20
+  use_denoiser: true
+  denoiser_type: "INTEL"
+  max_bounces: 6
+  use_physics_drop: false
+  physics_simulation_steps: 40
+  worker_timeout_sec: 7200

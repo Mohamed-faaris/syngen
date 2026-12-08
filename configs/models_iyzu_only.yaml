@@ -1,0 +1,31 @@
+# IYZU-Only Target Model Configuration (Zero Distractors, 1-8 Boxes Per Scene)
+
+target_models:
+  - name: "iyzu_box"
+    class_id: 0
+    path: "../assets/models/iyzu_simple_box_85x60x43mm.glb"
+    scale: 0.001                 # mm -> meters (0.085 x 0.060 x 0.043 m)
+    target_height_m: null
+    up_axis: "Y"
+    instances_per_scene:
+      min: 1
+      max: 8
+    allow_stacking: true
+    max_stack_height: 3
+    pbr_jitter:
+      roughness_delta: [-0.15, 0.22]
+      metallic_delta: [0.0, 0.08]
+      base_color_value_scale: [0.88, 1.08]
+
+distractors:
+  enabled: false
+  procedural_hard_negatives:
+    enabled: false
+    count_range: [0, 0]
+    size_range_m:
+      width: [0.05, 0.12]
+      height: [0.04, 0.11]
+      depth: [0.04, 0.10]
+    color_palette_rgb:
+      - [0.94, 0.94, 0.95]
+  custom_models: []

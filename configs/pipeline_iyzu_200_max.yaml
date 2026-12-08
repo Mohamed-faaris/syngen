@@ -1,0 +1,17 @@
+# Master Config: 200-Image IYZU-Only Full Max Domain Randomization (All Ranges & FOVs)
+
+project_name: "iyzu_only_200_max_v1"
+output_dir: "outputs/iyzu_only_200_max_v1"
+
+runtime_config: "runtime_iyzu_200.yaml"
+models_config: "models_iyzu_only.yaml"
+randomization_config: "randomization_iyzu_max.yaml"
+annotations_config: "annotations.yaml"
+
+environments:
+  - config: "environments/white_retail_shelf.yaml"
+    weight: 0.40
+  - config: "environments/glossy_metal_rack.yaml"
+    weight: 0.35
+  - config: "environments/cluttered_aisle.yaml"
+    weight: 0.25

@@ -1,13 +1,9 @@
-"""Headless BlenderProc2 + Cycles worker executed via `blenderproc run`.
+import blenderproc as bproc
 
-Builds procedural white shelves, imports .glb/.gltf models with PBR jitter,
-applies overhead/under-shelf Kelvin lighting + optional HDRI, optionally settles
-objects via PyBullet physics, and renders RGB + exact instance segmentation masks.
-"""
-
-from __future__ import annotations
-
-import blenderproc as bproc  # Must be imported before bpy or other blender modules
+# Headless BlenderProc2 + Cycles worker executed via `blenderproc run`.
+# Builds procedural white shelves, imports .glb/.gltf models with PBR jitter,
+# applies overhead/under-shelf Kelvin lighting + optional HDRI, optionally settles
+# objects via PyBullet physics, and renders RGB + exact instance segmentation masks.
 
 import argparse
 import json
@@ -106,6 +102,8 @@ def _import_gltf_object(obj_spec: dict) -> bproc.types.MeshObject:
     if obj_spec.get("target_height_m") and cur_h > 1e-6:
         scale = float(obj_spec["target_height_m"]) / cur_h
     root.set_scale([scale, scale, scale])
+    root.set_rotation_euler([0.0, 0.0, float(obj_spec["yaw_rad"])])
+    bpy.context.view_layer.update()
 
     bbox = root.get_bound_box()
     vmin = bbox.min(axis=0)
@@ -115,8 +113,8 @@ def _import_gltf_object(obj_spec: dict) -> bproc.types.MeshObject:
     cz = vmin[2]
 
     px, py, pz = obj_spec["position"]
-    root.set_location([px - cx, py - cy, pz - cz])
-    root.set_rotation_euler([0.0, 0.0, float(obj_spec["yaw_rad"])])
+    cur_loc = root.get_location()
+    root.set_location([cur_loc[0] + (px - cx), cur_loc[1] + (py - cy), cur_loc[2] + (pz - cz)])
     root.set_cp("category_id", int(obj_spec["instance_id"]))
 
     # Apply subtle PBR material jitter from config

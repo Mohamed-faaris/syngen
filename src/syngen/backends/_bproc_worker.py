@@ -190,14 +190,20 @@ def _setup_lighting(scene_spec: dict) -> None:
     target_pt = cam_spec["look_at"]
     rng = np.random.default_rng(int(scene_spec.get("seed", 42)) + 313)
 
-    # Calibrated world ambient fill (kept modest so contact shadows stay crisp)
+    # Calibrated world ambient fill (ensure world node_tree exists after bproc.clean_up)
+    world = bpy.context.scene.world
+    if world is None:
+        world = bpy.data.worlds.new("World")
+        bpy.context.scene.world = world
+    world.use_nodes = True
+
     hdri = lighting_spec.get("hdri_path")
     if hdri and Path(hdri).exists():
-        bproc.world.set_world_background_hdr_img(hdri, strength=float(lighting_spec["ambient_strength"]))
+        bproc.world.set_world_background_hdr_img(
+            hdri, strength=float(np.clip(lighting_spec["ambient_strength"], 0.08, 0.35))
+        )
     else:
         amb = lighting_spec["ambient_rgb"]
-        world = bpy.context.scene.world
-        world.use_nodes = True
         bg = world.node_tree.nodes.get("Background")
         if bg:
             bg.inputs[0].default_value = (amb[0], amb[1], amb[2], 1.0)

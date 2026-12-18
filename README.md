@@ -81,3 +81,41 @@ git push -u origin main
 ```bash
 PYTHONPATH=src python3 -m unittest discover -s tests -v
 ```
+
+
+## ModernGL EGL Backend
+
+ModernGL provides a headless OpenGL 3.3 renderer for supported EGL devices, including the tested Jetson Orin NX configuration. It renders RGB and exact integer instance IDs in separate framebuffer attachments and uses the depth buffer for contact-shadow/AO post-processing.
+
+Install the optional renderer dependencies in the environment used to run SynGen:
+
+```bash
+pip install -e '.[moderngl]'
+```
+
+Select it in `configs/runtime.yaml`:
+
+```yaml
+backend: "moderngl"
+moderngl:
+  backend: "egl"
+  require_hardware: true
+```
+
+Or override the backend for one run:
+
+```bash
+python3 scripts/generate.py --config configs/pipeline.yaml \
+  --set runtime.backend=moderngl \
+  --set runtime.moderngl.require_hardware=true
+```
+
+Set `require_hardware: true` to reject software OpenGL renderers such as llvmpipe. The backend requires EGL and OpenGL 3.3; it does not install or configure system graphics drivers. No root privileges are required if ModernGL and glcontext are installed in the active Python environment.
+
+The ModernGL test uses a deterministic synthetic box to verify RGB output and the integer instance-ID attachment:
+
+```bash
+PYTHONPATH=src python3 -m unittest discover -s tests -p 'test_moderngl_backend.py' -v
+```
+
+Current limitations: the first implementation uses the existing centered-FOV camera model, does not yet consume calibrated camera intrinsics/distortion, and returns no per-instance unoccluded-area estimate. It supports the current uint16 annotation export range (instance IDs 1–65535).

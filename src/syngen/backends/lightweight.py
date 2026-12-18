@@ -3,13 +3,15 @@
 from __future__ import annotations
 
 import os
-import cv2
 from typing import Dict, Iterable, Iterator, List
+
+import cv2
 
 from syngen.assets.gltf_loader import LoadedMesh
 from syngen.backends.base import RenderBackend, RenderFrame
 from syngen.backends.pyrender import PyRenderBackendRenderer
-from syngen.backends.software import _DrawableItem, _SoftwareRasterizer, _box_mesh, _transform_primitive
+from syngen.backends.scene import collect_drawables
+from syngen.backends.software import _DrawableItem, _SoftwareRasterizer
 from syngen.config.schemas import PipelineConfig
 from syngen.placement.layout import ScenePlan
 
@@ -55,58 +57,7 @@ class LightweightBackend(RenderBackend):
         return "software"
 
     def _collect_drawables(self, plan: ScenePlan) -> List[_DrawableItem]:
-        items: List[_DrawableItem] = []
-
-        # Shelf structure (instance_id = 0)
-        for part in plan.shelf.parts:
-            items.append(
-                _DrawableItem(
-                    primitive=_box_mesh(
-                        center=part.center,
-                        size=part.size,
-                        color_rgb=part.color_rgb,
-                        roughness=part.roughness,
-                        metallic=part.metallic,
-                    ),
-                    instance_id=0,
-                )
-            )
-
-        # Target 3D models & distractors
-        for obj in plan.objects:
-            if obj.model_path is None and obj.procedural_size is not None:
-                sx, sy, sz = obj.procedural_size
-                prim = _box_mesh(
-                    center=(0.0, 0.0, 0.5 * sz),
-                    size=(sx, sy, sz),
-                    color_rgb=obj.procedural_color_rgb or (0.9, 0.9, 0.9),
-                    roughness=0.55,
-                    metallic=0.0,
-                )
-                items.append(
-                    _DrawableItem(
-                        primitive=_transform_primitive(prim, obj.position, obj.yaw_rad, 1.0),
-                        instance_id=obj.instance_id,
-                    )
-                )
-            else:
-                mesh = (
-                    self.loaded_targets.get(obj.name)
-                    if obj.is_target
-                    else self.loaded_distractors.get(obj.name)
-                )
-                if mesh is None:
-                    continue
-                for prim in mesh.primitives:
-                    items.append(
-                        _DrawableItem(
-                            primitive=_transform_primitive(
-                                prim, obj.position, obj.yaw_rad, obj.pbr_value_scale
-                            ),
-                            instance_id=obj.instance_id,
-                        )
-                    )
-        return items
+        return collect_drawables(plan, self.loaded_targets, self.loaded_distractors)
 
     def render_batch(self, plans: Iterable[ScenePlan]) -> Iterator[RenderFrame]:
         lw = self.cfg.runtime.lightweight

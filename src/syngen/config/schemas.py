@@ -34,6 +34,11 @@ class LightweightBackendConfig(BaseModel):
     supersample_factor: int = Field(1, ge=1, le=4)
 
 
+class ModernGLBackendConfig(BaseModel):
+    backend: Literal["egl"] = "egl"
+    require_hardware: bool = False
+
+
 class BlenderProcBackendConfig(BaseModel):
     blender_executable: str = "blenderproc"
     cycles_samples: int = Field(64, ge=1)
@@ -46,13 +51,14 @@ class BlenderProcBackendConfig(BaseModel):
 
 
 class RuntimeConfig(BaseModel):
-    backend: Literal["lightweight", "blenderproc"] = "lightweight"
+    backend: Literal["lightweight", "blenderproc", "moderngl"] = "lightweight"
     device: Literal["auto", "cuda", "optix", "cpu"] = "auto"
     seed: int = 42
     num_images: int = Field(..., gt=0)
     resolution: ResolutionConfig
     splits: SplitsConfig
     lightweight: LightweightBackendConfig = Field(default_factory=LightweightBackendConfig)
+    moderngl: ModernGLBackendConfig = Field(default_factory=ModernGLBackendConfig)
     blenderproc: BlenderProcBackendConfig = Field(default_factory=BlenderProcBackendConfig)
 
 

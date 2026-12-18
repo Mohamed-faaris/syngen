@@ -9,8 +9,7 @@ import numpy as np
 from syngen.annotations.exporters import DatasetExporter
 from syngen.assets.gltf_loader import LoadedMesh, load_gltf_mesh
 from syngen.backends.base import RenderBackend
-from syngen.backends.blenderproc_backend import BlenderProcBackend
-from syngen.backends.lightweight import LightweightBackend
+from syngen.backends.registry import build_backend
 from syngen.config.schemas import PipelineConfig
 from syngen.placement.layout import ScenePlan, plan_scene
 from syngen.postprocess.augment import apply_camera_postprocess
@@ -37,11 +36,7 @@ def _build_backend(
     loaded_targets: Dict[str, LoadedMesh],
     loaded_distractors: Dict[str, LoadedMesh],
 ) -> RenderBackend:
-    if cfg.runtime.backend == "lightweight":
-        return LightweightBackend(cfg, loaded_targets, loaded_distractors)
-    if cfg.runtime.backend == "blenderproc":
-        return BlenderProcBackend(cfg, loaded_targets, loaded_distractors)
-    raise ValueError(f"Unsupported backend: {cfg.runtime.backend}")
+    return build_backend(cfg, loaded_targets, loaded_distractors)
 
 
 def run_pipeline(cfg: PipelineConfig) -> Dict[str, Any]:
@@ -97,12 +92,16 @@ def run_pipeline(cfg: PipelineConfig) -> Dict[str, Any]:
         )
 
     # 3. Render via selected backend & export YOLO, COCO JSON, Instance PNGs, and QC overlays
-    backend = _build_backend(cfg, loaded_targets, loaded_distractors)
     exporter = DatasetExporter(cfg)
+    backend = _build_backend(cfg, loaded_targets, loaded_distractors)
 
-    for frame in backend.render_batch(plans):
-        post_rng = np.random.default_rng(frame.plan.seed + 997)
-        rgb_final = apply_camera_postprocess(frame.rgb, cfg.randomization.postprocess, post_rng)
-        exporter.add_frame(frame, rgb_final)
-
-    return exporter.finalize()
+    try:
+        for frame in backend.render_batch(plans):
+            post_rng = np.random.default_rng(frame.plan.seed + 997)
+            rgb_final = apply_camera_postprocess(frame.rgb, cfg.randomization.postprocess, post_rng)
+            exporter.add_frame(frame, rgb_final)
+        return exporter.finalize()
+    finally:
+        close = getattr(backend, "close", None)
+        if callable(close):
+            close()

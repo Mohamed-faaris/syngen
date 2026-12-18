@@ -1,6 +1,6 @@
 # Runtime & Rendering Backend Configuration
 
-# Backend mode: "lightweight" (fast rasterizer) or "blenderproc" (Cycles ray-tracing)
+# Backend mode: "lightweight", "moderngl" (GPU rasterizer), or "blenderproc" (Cycles)
 backend: "lightweight"
 
 # Hardware execution target: "auto", "cuda", "optix", or "cpu"
@@ -30,6 +30,11 @@ lightweight:
   contact_shadow_strength: 0.45
   contact_shadow_radius_px: 14
   supersample_factor: 1
+
+# ModernGL EGL backend (headless OpenGL 3.3; install with pip install -e '.[moderngl]')
+moderngl:
+  backend: "egl"
+  require_hardware: false
 
 # BlenderProc2 + Cycles settings (photorealistic white-on-white shadows & reflections)
 blenderproc:

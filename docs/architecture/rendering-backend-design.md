@@ -306,3 +306,16 @@ The first code refactor should be extraction-only:
 4. Add backend contract tests before changing the pipeline or adding ModernGL.
 
 This reduces risk: it creates clean seams for ModernGL without changing placement, randomization, dataset formats or BlenderProc behaviour.
+
+## Implemented in this branch
+
+- The original software rasterizer now lives in `backends/software/rasterizer.py`.
+- PyRender scene creation and framebuffer work now live in `backends/pyrender/backend.py`.
+- `backends/scene.py` compiles the shared `ScenePlan` into drawable primitives for the lightweight and ModernGL implementations.
+- `LightweightBackend` remains the compatibility facade for the existing `lightweight` runtime setting.
+- `backends/registry.py` centralizes backend construction.
+- `backends/moderngl/backend.py` adds an EGL/OpenGL 3.3 renderer with RGB, depth, and RGBA32UI integer instance-ID attachments. It reuses the GL context and framebuffer across frames, performs a separate integer-ID output in the same geometry pass, and converts the depth buffer to metric camera-space depth for AO/contact-shadow post-processing.
+- The ModernGL backend currently uses the existing centered-FOV camera contract. Calibrated intrinsics/distortion and GPU mesh/texture caching remain follow-up work. It also cannot yet provide pre-occlusion instance areas, so `unoccluded_areas` remains `None` for this backend.
+- The existing annotation writer still exports uint16 instance masks; ModernGL rejects IDs above 65535 instead of silently truncating them.
+
+Select the renderer with `runtime.backend: moderngl` and install the optional dependencies with `pip install -e '.[moderngl]'`. Set `runtime.moderngl.require_hardware: true` to reject software GL implementations.

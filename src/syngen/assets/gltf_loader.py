@@ -47,9 +47,16 @@ class MeshPrimitive:
     normals: np.ndarray             # (N, 3) float32
     uvs: Optional[np.ndarray] = None  # (N, 2) float32
     base_color_rgb: Tuple[float, float, float] = (0.95, 0.95, 0.95)
-    texture_rgb: Optional[np.ndarray] = None  # (H, W, 3) uint8
+    texture_rgb: Optional[np.ndarray] = None  # (H, W, 3) uint8, decoded in sRGB
     roughness: float = 0.5
     metallic: float = 0.0
+    # glTF sampler state. Defaults are the glTF defaults: linear filtering,
+    # repeat wrapping. Keep these on the primitive so all renderers agree.
+    texture_min_filter: int = 9729  # GL_LINEAR
+    texture_mag_filter: int = 9729  # GL_LINEAR
+    texture_wrap_s: int = 10497     # GL_REPEAT
+    texture_wrap_t: int = 10497     # GL_REPEAT
+    double_sided: bool = False
 
 
 @dataclass
@@ -314,9 +321,16 @@ def _load_pure_python_gltf(path: Path) -> List[MeshPrimitive]:
             texture_rgb = None
             roughness = 0.5
             metallic = 0.0
+            texture_min_filter = 9729
+            texture_mag_filter = 9729
+            texture_wrap_s = 10497
+            texture_wrap_t = 10497
+            double_sided = False
             mat_idx = prim.get("material")
             if mat_idx is not None and mat_idx < len(materials):
-                pbr = materials[mat_idx].get("pbrMetallicRoughness", {})
+                material = materials[mat_idx]
+                double_sided = bool(material.get("doubleSided", False))
+                pbr = material.get("pbrMetallicRoughness", {})
                 if "baseColorFactor" in pbr:
                     c = pbr["baseColorFactor"]
                     base_color = (float(c[0]), float(c[1]), float(c[2]))
@@ -325,6 +339,16 @@ def _load_pure_python_gltf(path: Path) -> List[MeshPrimitive]:
                 if "baseColorTexture" in pbr:
                     tex_idx = pbr["baseColorTexture"]["index"]
                     texture_rgb = _load_texture_image(gltf, buffers, path.parent, tex_idx)
+                    texture_defs = gltf.get("textures", [])
+                    if 0 <= tex_idx < len(texture_defs):
+                        sampler_idx = texture_defs[tex_idx].get("sampler")
+                        samplers = gltf.get("samplers", [])
+                        if sampler_idx is not None and 0 <= sampler_idx < len(samplers):
+                            sampler = samplers[sampler_idx]
+                            texture_min_filter = int(sampler.get("minFilter", 9729))
+                            texture_mag_filter = int(sampler.get("magFilter", 9729))
+                            texture_wrap_s = int(sampler.get("wrapS", 10497))
+                            texture_wrap_t = int(sampler.get("wrapT", 10497))
 
             primitives.append(
                 MeshPrimitive(
@@ -336,6 +360,11 @@ def _load_pure_python_gltf(path: Path) -> List[MeshPrimitive]:
                     texture_rgb=texture_rgb,
                     roughness=roughness,
                     metallic=metallic,
+                    texture_min_filter=texture_min_filter,
+                    texture_mag_filter=texture_mag_filter,
+                    texture_wrap_s=texture_wrap_s,
+                    texture_wrap_t=texture_wrap_t,
+                    double_sided=double_sided,
                 )
             )
     if not primitives:

@@ -16,6 +16,46 @@ def collect_drawables(
 ) -> List[_DrawableItem]:
     items: List[_DrawableItem] = []
 
+    # Shared room enclosure, matching the Cycles/Blender scene: floor, ceiling,
+    # side walls, and the wall behind the camera. This keeps the raster backends
+    # from rendering the shelf and products against an empty gray void.
+    room_parts = [
+        ((0.0, 1.5, -0.025), (8.0, 8.0, 0.05), (0.76, 0.77, 0.79), 0.65, 0.0),
+        ((0.0, 1.5, 2.80), (8.0, 8.0, 0.05), (0.95, 0.95, 0.95), 0.85, 0.0),
+        ((-2.8, 1.0, 1.4), (0.05, 8.0, 3.0), (0.88, 0.89, 0.90), 0.80, 0.0),
+        ((2.8, 1.0, 1.4), (0.05, 8.0, 3.0), (0.88, 0.89, 0.90), 0.80, 0.0),
+        ((0.0, 3.5, 1.4), (8.0, 0.05, 3.0), (0.90, 0.91, 0.92), 0.80, 0.0),
+    ]
+    for center, size, color, roughness, metallic in room_parts:
+        items.append(
+            _DrawableItem(
+                primitive=_box_mesh(
+                    center=center,
+                    size=size,
+                    color_rgb=color,
+                    roughness=roughness,
+                    metallic=metallic,
+                ),
+                instance_id=0,
+            )
+        )
+
+    # Shelf plinth, matching the full room/shelf scene used by Cycles.
+    base_z = min(plan.shelf.tier_top_z) - 0.04 if plan.shelf.tier_top_z else 0.0
+    if base_z > 0.02:
+        items.append(
+            _DrawableItem(
+                primitive=_box_mesh(
+                    center=(0.0, 0.0, base_z * 0.5),
+                    size=(plan.shelf.shelf_width, plan.shelf.shelf_depth, base_z),
+                    color_rgb=(0.84, 0.85, 0.87),
+                    roughness=0.50,
+                    metallic=0.10,
+                ),
+                instance_id=0,
+            )
+        )
+
     # Shelf structure (instance_id = 0)
     for part in plan.shelf.parts:
         items.append(

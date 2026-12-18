@@ -83,7 +83,55 @@ def _transform_primitive(
         texture_rgb=tex,
         roughness=prim.roughness,
         metallic=prim.metallic,
+        texture_min_filter=prim.texture_min_filter,
+        texture_mag_filter=prim.texture_mag_filter,
+        texture_wrap_s=prim.texture_wrap_s,
+        texture_wrap_t=prim.texture_wrap_t,
+        double_sided=prim.double_sided,
     )
+
+
+def _sample_texture_bilinear(
+    texture: np.ndarray,
+    u: np.ndarray,
+    v: np.ndarray,
+    wrap_s: int = 10497,
+    wrap_t: int = 10497,
+) -> np.ndarray:
+    """Bilinearly sample a top-left-origin glTF texture using its sampler wrap modes."""
+    tex_h, tex_w = texture.shape[:2]
+    # glTF normalized UVs address texel centres at (i + 0.5) / size.
+    x = np.asarray(u, dtype=np.float32) * tex_w - 0.5
+    y = np.asarray(v, dtype=np.float32) * tex_h - 0.5
+    x0 = np.floor(x).astype(np.int32)
+    y0 = np.floor(y).astype(np.int32)
+    fx = (x - x0).astype(np.float32)
+    fy = (y - y0).astype(np.float32)
+
+    def indices(index: np.ndarray, size: int, mode: int) -> np.ndarray:
+        if mode == 33071:  # GL_CLAMP_TO_EDGE
+            return np.clip(index, 0, size - 1)
+        if mode == 33648:  # GL_MIRRORED_REPEAT
+            period = max(2 * size, 1)
+            wrapped = np.mod(index, period)
+            return np.where(wrapped < size, wrapped, period - 1 - wrapped)
+        # GL_REPEAT (10497), including the glTF default.
+        return np.mod(index, size)
+
+    x0i = indices(x0, tex_w, wrap_s)
+    x1i = indices(x0 + 1, tex_w, wrap_s)
+    y0i = indices(y0, tex_h, wrap_t)
+    y1i = indices(y0 + 1, tex_h, wrap_t)
+
+    c00 = texture[y0i, x0i].astype(np.float32)
+    c10 = texture[y0i, x1i].astype(np.float32)
+    c01 = texture[y1i, x0i].astype(np.float32)
+    c11 = texture[y1i, x1i].astype(np.float32)
+    fx = fx[..., None]
+    fy = fy[..., None]
+    top = c00 * (1.0 - fx) + c10 * fx
+    bottom = c01 * (1.0 - fx) + c11 * fx
+    return np.clip(top * (1.0 - fy) + bottom * fy, 0.0, 255.0)
 
 
 def _camera_matrices(
@@ -207,11 +255,18 @@ class _SoftwareRasterizer:
             fn_len = np.linalg.norm(face_n, axis=1, keepdims=True)
             face_n = face_n / np.where(fn_len < 1e-8, 1.0, fn_len)
 
-            # Backface culling in world space
+            # Respect glTF material.doubleSided. Thin snack packaging and
+            # printed cartons commonly require both sides to remain visible.
             view_dirs = cam_pos[None, :] - centroids_w
             vd_len = np.linalg.norm(view_dirs, axis=1, keepdims=True)
             view_dirs = view_dirs / np.where(vd_len < 1e-8, 1.0, vd_len)
-            facing = np.sum(face_n * view_dirs, axis=1) > -0.05
+            view_dot = np.sum(face_n * view_dirs, axis=1)
+            if prim.double_sided:
+                back_faces = view_dot < 0.0
+                face_n[back_faces] *= -1.0
+                facing = np.ones(len(valid_idx), dtype=bool)
+            else:
+                facing = view_dot > -0.05
 
             # Precompute Blinn-Phong lighting factor per face
             ambient = np.array(plan.lighting.ambient_rgb, dtype=np.float32) * (
@@ -299,9 +354,14 @@ class _SoftwareRasterizer:
                     # Perspective-correct UV interpolation
                     pu = (w0[update] * uv0[0] * iz0 + w1[update] * uv1[0] * iz1 + w2[update] * uv2[0] * iz2) * z_interp[update]
                     pv = (w0[update] * uv0[1] * iz0 + w1[update] * uv1[1] * iz1 + w2[update] * uv2[1] * iz2) * z_interp[update]
-                    tx = np.clip((pu % 1.0) * (tex_w - 1), 0, tex_w - 1).astype(np.int32)
-                    ty = np.clip((pv % 1.0) * (tex_h - 1), 0, tex_h - 1).astype(np.int32)
-                    albedo = (prim.texture_rgb[ty, tx].astype(np.float32) / 255.0) * base_col[None, :]
+                    texels = _sample_texture_bilinear(
+                        prim.texture_rgb,
+                        pu,
+                        pv,
+                        prim.texture_wrap_s,
+                        prim.texture_wrap_t,
+                    )
+                    albedo = (texels / 255.0) * base_col[None, :]
                     shaded = np.clip(albedo * lit[ti][None, :] * 255.0, 0, 255).astype(np.uint8)
                     sub_col[update] = shaded
                 else:

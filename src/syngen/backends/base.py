@@ -25,7 +25,7 @@ class RenderFrame:
 
 
 class RenderBackend(ABC):
-    """Interface implemented by LightweightBackend and BlenderProcBackend."""
+    """Shared frame contract implemented by all rendering backends."""
 
     def __init__(
         self,

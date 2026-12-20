@@ -7,8 +7,10 @@ from typing import Dict, Type
 from syngen.assets.gltf_loader import LoadedMesh
 from syngen.backends.base import RenderBackend
 from syngen.backends.blenderproc_backend import BlenderProcBackend
+from syngen.backends.eevee_backend import EeveeBackend
 from syngen.backends.lightweight import LightweightBackend
 from syngen.backends.moderngl import ModernGLBackend
+from syngen.backends.mitsuba import MitsubaBackend
 from syngen.config.schemas import PipelineConfig
 
 
@@ -16,6 +18,8 @@ BACKENDS: Dict[str, Type[RenderBackend]] = {
     "lightweight": LightweightBackend,
     "blenderproc": BlenderProcBackend,
     "moderngl": ModernGLBackend,
+    "mitsuba": MitsubaBackend,
+    "eevee": EeveeBackend,
 }
 
 

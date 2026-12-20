@@ -5,7 +5,9 @@ from __future__ import annotations
 from typing import Dict, List
 
 from syngen.assets.gltf_loader import LoadedMesh
-from syngen.backends.software.rasterizer import _DrawableItem, _box_mesh, _transform_primitive
+from syngen.backends.software.rasterizer import (
+    _DrawableItem, _box_mesh, _transform_primitive, _transform_primitive_group,
+)
 from syngen.placement.layout import ScenePlan
 
 
@@ -84,7 +86,10 @@ def collect_drawables(
             )
             items.append(
                 _DrawableItem(
-                    primitive=_transform_primitive(prim, obj.position, obj.yaw_rad, 1.0),
+                    primitive=_transform_primitive(
+                        prim, obj.position, obj.yaw_rad, 1.0,
+                        roll_rad=obj.roll_rad, pitch_rad=obj.pitch_rad,
+                    ),
                     instance_id=obj.instance_id,
                 )
             )
@@ -96,13 +101,14 @@ def collect_drawables(
             )
             if mesh is None:
                 continue
-            for prim in mesh.primitives:
-                items.append(
-                    _DrawableItem(
-                        primitive=_transform_primitive(
-                            prim, obj.position, obj.yaw_rad, obj.pbr_value_scale
-                        ),
-                        instance_id=obj.instance_id,
-                    )
-                )
+            transformed_primitives = _transform_primitive_group(
+                mesh.primitives,
+                obj.position,
+                obj.yaw_rad,
+                obj.pbr_value_scale,
+                roll_rad=obj.roll_rad,
+                pitch_rad=obj.pitch_rad,
+            )
+            for prim in transformed_primitives:
+                items.append(_DrawableItem(primitive=prim, instance_id=obj.instance_id))
     return items

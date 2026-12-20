@@ -246,8 +246,13 @@ def render_cycles(manifest_path, output_dir):
                 "scene": record["scene"],
                 "backend": f"Cycles ({record.get('device', 'CPU')})",
                 "render_ms": record["render_ms"],
+                "scene_build_ms": record.get("scene_build_ms"),
                 "objects": record["objects"],
                 "shelf_parts": None,
+                "cycles_samples": record.get("samples"),
+                "camera_culled_meshes": record.get("camera_culled_meshes", 0),
+                "instance_cache_hits": record.get("instance_cache_hits", 0),
+                "unique_model_imports": record.get("unique_model_imports"),
                 **color_stats(path),
             })
             print(
@@ -261,12 +266,22 @@ def render_cycles(manifest_path, output_dir):
 
 
 def write_montage(output_dir, count, width, height):
-    # A clean three-column comparison for every identical scene.
+    # Every panel includes the measured render time from metrics.csv.
     panel_w = 640
     panel_h = int(round(panel_w * height / width))
-    header = 34
+    header = 38
     row_h = panel_h + header
     canvas = np.full((count * row_h, panel_w * 3, 3), 245, dtype=np.uint8)
+    metrics_path = output_dir / "metrics.csv"
+    time_map = {}
+    if metrics_path.is_file():
+        with metrics_path.open(newline="", encoding="utf-8") as handle:
+            for item in csv.DictReader(handle):
+                backend_name = item["backend"].lower()
+                if backend_name.startswith("cycles"):
+                    backend_name = "cycles"
+                key = (int(item["scene"]), backend_name)
+                time_map[key] = float(item["render_ms"])
     renderers = ("cycles", "pyrender", "moderngl")
     for scene in range(1, count + 1):
         for col, backend in enumerate(renderers):
@@ -275,11 +290,13 @@ def write_montage(output_dir, count, width, height):
             if image is None:
                 raise RuntimeError(f"Missing benchmark image: {path}")
             image = cv2.resize(image, (panel_w, panel_h), interpolation=cv2.INTER_AREA)
-            y0 = scene - 1
-            top = y0 * row_h
-            canvas[top + header:top + header + panel_h, col * panel_w:(col + 1) * panel_w] = image
-            label = f"Scene {scene:02d} | {backend.upper()}"
-            cv2.putText(canvas, label, (col * panel_w + 10, top + 23),
+            top = (scene - 1) * row_h
+            left = col * panel_w
+            canvas[top + header:top + header + panel_h, left:left + panel_w] = image
+            elapsed = time_map.get((scene, backend))
+            timing = "time n/a" if elapsed is None else f"{elapsed / 1000.0:.2f} s"
+            label = f"Scene {scene:02d} | {backend.upper()} | {timing}"
+            cv2.putText(canvas, label, (left + 10, top + 25),
                         cv2.FONT_HERSHEY_SIMPLEX, 0.62, (25, 25, 25), 1, cv2.LINE_AA)
     path = output_dir / "three_renderer_comparison.png"
     cv2.imwrite(str(path), canvas)
@@ -294,7 +311,28 @@ def main():
     parser.add_argument("--height", type=int, default=360)
     parser.add_argument("--cycles-samples", type=int, default=16)
     parser.add_argument("--cycles-device", choices=("CPU", "CUDA"), default="CPU")
+    parser.add_argument("--cycles-include-cpu", action="store_true")
     parser.add_argument("--cycles-exposure", type=float, default=None)
+    parser.add_argument("--cycles-adaptive-threshold", type=float, default=0.01)
+    parser.add_argument("--cycles-min-samples", type=int, default=0)
+    parser.add_argument("--cycles-no-adaptive", action="store_true")
+    parser.add_argument("--cycles-max-bounces", type=int, default=6)
+    parser.add_argument("--cycles-diffuse-bounces", type=int, default=4)
+    parser.add_argument("--cycles-glossy-bounces", type=int, default=4)
+    parser.add_argument("--cycles-transmission-bounces", type=int, default=4)
+    parser.add_argument("--cycles-sample-clamp-indirect", type=float, default=10.0)
+    parser.add_argument("--cycles-filter-width", "--cycles-pixel-filter-width", dest="cycles_filter_width", type=float, default=1.5)
+    parser.add_argument("--cycles-tile-size", type=int, default=512)
+    parser.add_argument("--cycles-auto-tile", action="store_true")
+    parser.add_argument("--cycles-transparent-bounces", type=int, default=8)
+    parser.add_argument("--cycles-volume-bounces", type=int, default=0)
+    parser.add_argument("--cycles-no-caustics", action="store_true")
+    parser.add_argument("--cycles-fast-gi", action="store_true")
+    parser.add_argument("--cycles-fast-gi-method", choices=("REPLACE", "ADD"), default="REPLACE")
+    parser.add_argument("--cycles-fast-gi-bounces", type=int, default=1)
+    parser.add_argument("--cycles-persistent-data", action="store_true")
+    parser.add_argument("--cycles-camera-culling", action="store_true")
+    parser.add_argument("--cycles-no-instancing", action="store_true")
     parser.add_argument("--denoise", dest="denoise", action="store_true")
     parser.add_argument("--no-denoise", dest="denoise", action="store_false")
     parser.set_defaults(denoise=False)
@@ -323,7 +361,28 @@ def main():
         "resolution": {"width": args.width, "height": args.height},
         "cycles_samples": args.cycles_samples,
         "cycles_device": args.cycles_device,
+        "include_cpu": args.cycles_include_cpu,
         "exposure": args.cycles_exposure,
+        "adaptive_sampling": not args.cycles_no_adaptive,
+        "adaptive_threshold": args.cycles_adaptive_threshold,
+        "adaptive_min_samples": args.cycles_min_samples,
+        "max_bounces": args.cycles_max_bounces,
+        "diffuse_bounces": args.cycles_diffuse_bounces,
+        "glossy_bounces": args.cycles_glossy_bounces,
+        "transmission_bounces": args.cycles_transmission_bounces,
+        "sample_clamp_indirect": args.cycles_sample_clamp_indirect,
+        "filter_width": args.cycles_filter_width,
+        "tile_size": args.cycles_tile_size,
+        "use_auto_tile": args.cycles_auto_tile,
+        "transparent_bounces": args.cycles_transparent_bounces,
+        "volume_bounces": args.cycles_volume_bounces,
+        "caustics": not args.cycles_no_caustics,
+        "fast_gi": args.cycles_fast_gi,
+        "fast_gi_method": args.cycles_fast_gi_method,
+        "fast_gi_bounces": args.cycles_fast_gi_bounces,
+        "persistent_data": args.cycles_persistent_data,
+        "camera_culling": args.cycles_camera_culling,
+        "use_instancing": not args.cycles_no_instancing,
         "denoise": args.denoise,
         "scenes": [asdict(plan) for plan in plans],
     }
@@ -359,8 +418,7 @@ def main():
     )
     all_rows.extend(gl_rows)
 
-    fields = ["scene", "backend", "render_ms", "objects", "shelf_parts",
-              "luma_mean", "luma_std", "non_background_fraction"]
+    fields = sorted({key for row in all_rows for key in row})
     with (args.output / "metrics.csv").open("w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=fields)
         writer.writeheader()
@@ -374,9 +432,27 @@ def main():
             "engine": "Blender Cycles",
             "blender_version": "3.0.1 (native ARM64 Ubuntu package)",
             "device": args.cycles_device,
+            "include_cpu": args.cycles_include_cpu,
             "samples_per_pixel": args.cycles_samples,
             "denoising": args.denoise,
             "exposure": args.cycles_exposure,
+            "adaptive_sampling": not args.cycles_no_adaptive,
+            "adaptive_threshold": args.cycles_adaptive_threshold,
+            "adaptive_min_samples": args.cycles_min_samples,
+            "max_bounces": args.cycles_max_bounces,
+            "sample_clamp_indirect": args.cycles_sample_clamp_indirect,
+            "filter_width": args.cycles_filter_width,
+            "tile_size": args.cycles_tile_size,
+            "use_auto_tile": args.cycles_auto_tile,
+            "transparent_bounces": args.cycles_transparent_bounces,
+            "volume_bounces": args.cycles_volume_bounces,
+            "caustics": not args.cycles_no_caustics,
+            "fast_gi": args.cycles_fast_gi,
+            "fast_gi_method": args.cycles_fast_gi_method,
+            "fast_gi_bounces": args.cycles_fast_gi_bounces,
+            "persistent_data": args.cycles_persistent_data,
+            "camera_culling": args.cycles_camera_culling,
+            "use_instancing": not args.cycles_no_instancing,
             "total_process_ms": cycles_elapsed,
             "mean_render_ms": mean(r["render_ms"] for r in cycles_rows),
             "median_render_ms": median(r["render_ms"] for r in cycles_rows),

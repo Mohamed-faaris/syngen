@@ -1,0 +1,18 @@
+description: Retail gondola with solid shelves and side uprights
+shelf:
+  width_m: 1.25
+  depth_m: 0.45
+  board_thickness_m: 0.025
+  num_tiers: 3
+  tier_spacing_m: 0.42
+  base_height_m: 0.3
+  has_back_panel: true
+  back_panel_style: solid
+  has_side_uprights: true
+  has_price_rail: true
+  price_rail_color_rgb:
+  - 0.85
+  - 0.87
+  - 0.9
+  has_dividers: false
+  divider_count: 0

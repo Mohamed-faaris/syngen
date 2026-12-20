@@ -1,0 +1,57 @@
+name: cool_compact
+description: Compact white retail shelf with four tighter tiers and pegboard rear.
+materials:
+  shelf_surface:
+    base_color_rgb: &id001
+    - 0.94
+    - 0.95
+    - 0.97
+    color_jitter: 0.03
+    roughness_range:
+    - 0.55
+    - 0.72
+    metallic_range:
+    - 0.0
+    - 0.08
+  back_panel:
+    base_color_rgb: *id001
+    color_jitter: 0.03
+    roughness_range:
+    - 0.5
+    - 0.8
+    metallic_range:
+    - 0.0
+    - 0.05
+  uprights:
+    base_color_rgb:
+    - 0.8507999999999999
+    - 0.8589999999999999
+    - 0.8753999999999998
+    color_jitter: 0.03
+    roughness_range:
+    - 0.3
+    - 0.55
+    metallic_range:
+    - 0.15
+    - 0.45
+  background_wall:
+    base_color_rgb:
+    - 0.9059999999999999
+    - 0.915
+    - 0.933
+    color_jitter: 0.06
+    roughness_range:
+    - 0.75
+    - 0.95
+    metallic_range:
+    - 0.0
+    - 0.0
+lighting_override:
+  color_temp_kelvin_range:
+  - 3500
+  - 5200
+  overhead_intensity_range:
+  - 0.8
+  - 1.25
+  under_shelf_strip_prob: 0.55
+clutter_multiplier: 1.15

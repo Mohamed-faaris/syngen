@@ -1,0 +1,56 @@
+description: Warehouse and industrial storage interiors
+materials:
+  shelf_surface:
+    base_color_rgb: &id001
+    - 0.28
+    - 0.34
+    - 0.4
+    color_jitter: 0.03
+    roughness_range:
+    - 0.3
+    - 0.48
+    metallic_range:
+    - 0.45
+    - 0.78
+  back_panel:
+    base_color_rgb: *id001
+    color_jitter: 0.03
+    roughness_range:
+    - 0.5
+    - 0.8
+    metallic_range:
+    - 0.0
+    - 0.05
+  uprights:
+    base_color_rgb:
+    - 0.3096
+    - 0.3588
+    - 0.40800000000000003
+    color_jitter: 0.03
+    roughness_range:
+    - 0.3
+    - 0.55
+    metallic_range:
+    - 0.15
+    - 0.45
+  background_wall:
+    base_color_rgb:
+    - 0.31200000000000006
+    - 0.36600000000000005
+    - 0.42000000000000004
+    color_jitter: 0.06
+    roughness_range:
+    - 0.75
+    - 0.95
+    metallic_range:
+    - 0.0
+    - 0.0
+lighting_override:
+  color_temp_kelvin_range:
+  - 4000
+  - 6200
+  overhead_intensity_range:
+  - 0.75
+  - 1.35
+  under_shelf_strip_prob: 0.15
+clutter_multiplier: 1.25

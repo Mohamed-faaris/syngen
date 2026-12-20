@@ -1,0 +1,19 @@
+description: Open wire shelving construction
+shelf:
+  width_m: 1.48
+  depth_m: 0.56
+  board_thickness_m: 0.025
+  num_tiers: 4
+  tier_spacing_m: 0.36
+  base_height_m: 0.3
+  has_back_panel: false
+  back_panel_style: open
+  has_side_uprights: true
+  has_price_rail: false
+  price_rail_color_rgb:
+  - 0.72
+  - 0.76
+  - 0.8
+  has_dividers: true
+  divider_count: 2
+  structure_style: wire

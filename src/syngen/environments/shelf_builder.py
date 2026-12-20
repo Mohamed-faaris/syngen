@@ -65,7 +65,9 @@ def build_shelf_geometry(
     parts: List[ShelfBoxPart] = []
     tier_top_z: List[float] = []
 
-    # Shelf boards (plus one top canopy board so upper tiers cast realistic overhead shadows)
+    # One shared shelf builder supports multiple structural families. Presets select
+    # the construction style; dimensions and materials remain data-driven.
+    structure_style = getattr(s, "structure_style", "gondola")
     total_boards = s.num_tiers + 1
     for idx in range(total_boards):
         board_bottom = s.base_height_m + idx * s.tier_spacing_m
@@ -74,17 +76,38 @@ def build_shelf_geometry(
         if idx < s.num_tiers:
             tier_top_z.append(board_top)
 
-        parts.append(
-            ShelfBoxPart(
+        if structure_style == "wire":
+            # Slatted/wire shelf surface: narrow full-depth bars instead of a solid board.
+            slat_count = max(9, int(s.width_m / 0.075))
+            for slat_idx in range(slat_count):
+                x = -0.5 * s.width_m + (slat_idx + 0.5) * s.width_m / slat_count
+                parts.append(ShelfBoxPart(
+                    name=f"wire_slat_{idx}_{slat_idx}",
+                    center=(x, 0.0, board_center_z),
+                    size=(min(0.014, s.width_m / slat_count * 0.55), s.depth_m, s.board_thickness_m),
+                    color_rgb=shelf_rgb, roughness=shelf_rough, metallic=max(0.35, shelf_metal),
+                    is_collider=True,
+                ))
+        else:
+            parts.append(ShelfBoxPart(
                 name=f"shelf_board_{idx}",
                 center=(0.0, 0.0, board_center_z),
                 size=(s.width_m, s.depth_m, s.board_thickness_m),
-                color_rgb=shelf_rgb,
-                roughness=shelf_rough,
-                metallic=shelf_metal,
+                color_rgb=shelf_rgb, roughness=shelf_rough, metallic=shelf_metal,
                 is_collider=True,
-            )
-        )
+            ))
+
+        if structure_style == "industrial" and idx < s.num_tiers:
+            # Heavy front/rear load beams under every storage tier.
+            beam_h = max(0.045, s.board_thickness_m * 1.8)
+            for beam_name, y in (("front", 0.5 * s.depth_m - 0.025), ("rear", -0.5 * s.depth_m + 0.025)):
+                parts.append(ShelfBoxPart(
+                    name=f"storage_beam_{idx}_{beam_name}",
+                    center=(0.0, y, board_center_z - 0.5 * beam_h),
+                    size=(s.width_m + 0.035, 0.05, beam_h),
+                    color_rgb=up_rgb, roughness=up_rough, metallic=max(0.45, up_metal),
+                    is_collider=True,
+                ))
 
         # Price-tag rail along the front lip of each shelf board
         if s.has_price_rail and idx < s.num_tiers:
@@ -139,21 +162,33 @@ def build_shelf_geometry(
             )
         )
 
-    # Left and right side uprights
+    # Upright framing differs by construction family.
     if s.has_side_uprights:
-        post_w = 0.032
+        post_w = 0.052 if structure_style == "industrial" else 0.032
+        post_depth = 0.052 if structure_style == "industrial" else 0.06
         for side_name, sign in [("left", -1.0), ("right", 1.0)]:
-            parts.append(
-                ShelfBoxPart(
+            x = sign * (0.5 * s.width_m + 0.5 * post_w)
+            if structure_style == "industrial":
+                for depth_name, y in (("front", 0.5 * s.depth_m - 0.025), ("rear", -0.5 * s.depth_m + 0.025)):
+                    parts.append(ShelfBoxPart(
+                        name=f"industrial_post_{side_name}_{depth_name}",
+                        center=(x, y, mid_z), size=(post_w, post_depth, total_height + 0.12),
+                        color_rgb=up_rgb, roughness=up_rough, metallic=max(0.45, up_metal),
+                        is_collider=True,
+                    ))
+            elif structure_style == "wood_cabinet":
+                parts.append(ShelfBoxPart(
+                    name=f"cabinet_side_{side_name}",
+                    center=(x, 0.0, mid_z), size=(post_w, s.depth_m, total_height + 0.10),
+                    color_rgb=up_rgb, roughness=up_rough, metallic=up_metal, is_collider=True,
+                ))
+            else:
+                parts.append(ShelfBoxPart(
                     name=f"upright_{side_name}",
-                    center=(sign * (0.5 * s.width_m + 0.5 * post_w), -0.5 * s.depth_m + 0.04, mid_z),
-                    size=(post_w, 0.06, total_height + 0.10),
-                    color_rgb=up_rgb,
-                    roughness=up_rough,
-                    metallic=up_metal,
-                    is_collider=True,
-                )
-            )
+                    center=(x, -0.5 * s.depth_m + 0.04, mid_z),
+                    size=(post_w, post_depth, total_height + 0.10),
+                    color_rgb=up_rgb, roughness=up_rough, metallic=up_metal, is_collider=True,
+                ))
 
     # Distant store background wall so camera edges never see empty void
     parts.append(

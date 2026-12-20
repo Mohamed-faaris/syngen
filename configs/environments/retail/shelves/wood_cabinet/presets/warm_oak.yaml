@@ -1,0 +1,57 @@
+name: warm_oak
+description: Warm wood-look retail fixture with solid back and broad shelves.
+materials:
+  shelf_surface:
+    base_color_rgb: &id001
+    - 0.42
+    - 0.24
+    - 0.12
+    color_jitter: 0.03
+    roughness_range:
+    - 0.62
+    - 0.86
+    metallic_range:
+    - 0.0
+    - 0.08
+  back_panel:
+    base_color_rgb: *id001
+    color_jitter: 0.03
+    roughness_range:
+    - 0.5
+    - 0.8
+    metallic_range:
+    - 0.0
+    - 0.05
+  uprights:
+    base_color_rgb:
+    - 0.4244
+    - 0.2768
+    - 0.1784
+    color_jitter: 0.03
+    roughness_range:
+    - 0.3
+    - 0.55
+    metallic_range:
+    - 0.15
+    - 0.45
+  background_wall:
+    base_color_rgb:
+    - 0.438
+    - 0.276
+    - 0.16799999999999998
+    color_jitter: 0.06
+    roughness_range:
+    - 0.75
+    - 0.95
+    metallic_range:
+    - 0.0
+    - 0.0
+lighting_override:
+  color_temp_kelvin_range:
+  - 2600
+  - 3900
+  overhead_intensity_range:
+  - 0.65
+  - 1.1
+  under_shelf_strip_prob: 0.55
+clutter_multiplier: 1.2

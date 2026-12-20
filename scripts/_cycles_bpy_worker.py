@@ -124,24 +124,48 @@ def world_bbox(mesh_objects):
     )
 
 
-def import_model_object(spec):
+def import_model_object(spec, instance_cache=None):
     path = str(spec["model_path"])
     if not Path(path).is_file():
         raise FileNotFoundError(path)
-    before = set(bpy.data.objects)
-    bpy.ops.import_scene.gltf(filepath=path)
-    created = [obj for obj in bpy.data.objects if obj not in before]
-    mesh_objects = [obj for obj in created if obj.type == "MESH"]
-    if not mesh_objects:
-        raise RuntimeError(f"No mesh objects imported: {path}")
+    instance_cache = instance_cache if instance_cache is not None else {}
+    cached = instance_cache.get(path)
+    if cached is None:
+        before = set(bpy.data.objects)
+        bpy.ops.import_scene.gltf(filepath=path)
+        created = [obj for obj in bpy.data.objects if obj not in before]
+        mesh_objects = [obj for obj in created if obj.type == "MESH"]
+        if not mesh_objects:
+            raise RuntimeError(f"No mesh objects imported: {path}")
 
-    roots = [obj for obj in created if obj.parent is None or obj.parent not in created]
-    pivot = bpy.data.objects.new(f"pivot_{spec['name']}_{spec['instance_id']}", None)
-    bpy.context.scene.collection.objects.link(pivot)
-    for root in roots:
-        world_matrix = root.matrix_world.copy()
-        root.parent = pivot
-        root.matrix_world = world_matrix
+        roots = [obj for obj in created if obj.parent is None or obj.parent not in created]
+        pivot = bpy.data.objects.new(f"pivot_{spec['name']}_{spec['instance_id']}", None)
+        bpy.context.scene.collection.objects.link(pivot)
+        for root in roots:
+            world_matrix = root.matrix_world.copy()
+            root.parent = pivot
+            root.matrix_world = world_matrix
+        instance_cache[path] = (created, pivot, mesh_objects)
+    else:
+        # Blender Object.copy() shares the mesh datablock by default, matching
+        # Alt+D linked duplicates: transform/object state is unique; geometry,
+        # UVs, materials and image textures are shared.
+        source_objects, source_pivot, source_mesh_objects = cached
+        pivot = bpy.data.objects.new(f"pivot_{spec['name']}_{spec['instance_id']}", None)
+        bpy.context.scene.collection.objects.link(pivot)
+        clones = {}
+        for source in source_objects:
+            clone = source.copy()
+            bpy.context.scene.collection.objects.link(clone)
+            clones[source] = clone
+        for source, clone in clones.items():
+            if source.parent == source_pivot:
+                clone.parent = pivot
+            elif source.parent in clones:
+                clone.parent = clones[source.parent]
+            else:
+                clone.parent = None
+        mesh_objects = [clones[obj] for obj in source_mesh_objects]
 
     scale = float(spec.get("scale", 1.0))
     target_height = spec.get("target_height_m")
@@ -304,6 +328,44 @@ def setup_camera(camera_spec, width, height):
     data.clip_start = 0.02
     data.clip_end = 100.0
     bpy.context.scene.camera = obj
+    return obj
+
+
+def apply_camera_frustum_culling(camera_obj, mesh_objects):
+    """Hide product meshes outside the camera frustum from camera rays only.
+
+    Shadow, diffuse, glossy and transmission visibility stay enabled, so an
+    off-camera object can still illuminate or cast a shadow into the image.
+    """
+    scene = bpy.context.scene
+    bpy.context.view_layer.update()
+    frame = camera_obj.data.view_frame(scene=scene)
+    x_slopes = [float(v.x / -v.z) for v in frame]
+    y_slopes = [float(v.y / -v.z) for v in frame]
+    left, right = min(x_slopes), max(x_slopes)
+    bottom, top = min(y_slopes), max(y_slopes)
+    culled = []
+    for obj in mesh_objects:
+        corners = [
+            camera_obj.matrix_world.inverted() @ (obj.matrix_world @ mathutils.Vector(corner))
+            for corner in obj.bound_box
+        ]
+        depths = [-float(v.z) for v in corners]
+        if max(depths) <= 0.0:
+            outside = True
+        elif min(depths) <= 0.0:
+            outside = False
+        else:
+            outside = (
+                all(float(v.x) - left * depth < 0.0 for v, depth in zip(corners, depths))
+                or all(float(v.x) - right * depth > 0.0 for v, depth in zip(corners, depths))
+                or all(float(v.y) - bottom * depth < 0.0 for v, depth in zip(corners, depths))
+                or all(float(v.y) - top * depth > 0.0 for v, depth in zip(corners, depths))
+            )
+        if outside:
+            obj.visible_camera = False
+            culled.append(obj.name)
+    return culled
 
 
 def render_one(plan, manifest, output_dir):
@@ -318,8 +380,12 @@ def render_one(plan, manifest, output_dir):
         cuda_devices = [device for device in cycles_prefs.devices if device.type == "CUDA"]
         if not cuda_devices:
             raise RuntimeError("Cycles CUDA was requested, but no CUDA device was exposed")
+        include_cpu = bool(manifest.get("include_cpu", False))
         for device in cycles_prefs.devices:
-            device.use = device.type == "CUDA"
+            device.use = (
+                device.type == "CUDA"
+                or (include_cpu and device.type == "CPU")
+            )
         scene.cycles.device = "GPU"
     elif requested_device == "CPU":
         cycles_prefs.get_devices()
@@ -332,11 +398,35 @@ def render_one(plan, manifest, output_dir):
     else:
         raise ValueError(f"Unsupported Cycles device: {requested_device}")
     scene.cycles.samples = int(manifest["cycles_samples"])
-    scene.cycles.max_bounces = 6
-    scene.cycles.diffuse_bounces = 4
-    scene.cycles.glossy_bounces = 4
-    scene.cycles.transmission_bounces = 4
-    scene.cycles.use_denoising = bool(manifest.get("denoise", False))
+    scene.cycles.use_adaptive_sampling = bool(manifest.get("adaptive_sampling", True))
+    scene.cycles.adaptive_threshold = float(manifest.get("adaptive_threshold", 0.01))
+    scene.cycles.adaptive_min_samples = int(manifest.get("adaptive_min_samples", 0))
+    scene.cycles.max_bounces = int(manifest.get("max_bounces", 6))
+    scene.cycles.diffuse_bounces = int(manifest.get("diffuse_bounces", 4))
+    scene.cycles.glossy_bounces = int(manifest.get("glossy_bounces", 4))
+    scene.cycles.transmission_bounces = int(manifest.get("transmission_bounces", 4))
+    scene.cycles.sample_clamp_indirect = float(manifest.get("sample_clamp_indirect", 10.0))
+    scene.cycles.filter_width = float(manifest.get("filter_width", 1.5))
+    scene.cycles.use_auto_tile = bool(manifest.get("use_auto_tile", False))
+    scene.cycles.tile_size = int(manifest.get("tile_size", 512))
+    scene.cycles.volume_bounces = int(manifest.get("volume_bounces", 0))
+    scene.cycles.transparent_max_bounces = int(manifest.get("transparent_bounces", 8))
+    caustics_enabled = bool(manifest.get("caustics", True))
+    scene.cycles.caustics_reflective = caustics_enabled
+    scene.cycles.caustics_refractive = caustics_enabled
+    scene.cycles.use_fast_gi = bool(manifest.get("fast_gi", False))
+    scene.cycles.fast_gi_method = str(manifest.get("fast_gi_method", "REPLACE"))
+    scene.cycles.ao_bounces = int(manifest.get("fast_gi_bounces", 1))
+    scene.cycles.ao_bounces_render = int(manifest.get("fast_gi_bounces", 1))
+    scene.render.use_persistent_data = bool(manifest.get("persistent_data", False))
+    requested_denoise = bool(manifest.get("denoise", False))
+    denoiser_options = scene.cycles.bl_rna.properties["denoiser"].enum_items
+    if requested_denoise and not denoiser_options:
+        raise RuntimeError(
+            "Denoising was requested, but this Blender build has no compiled Cycles denoiser. "
+            "Use more samples or a Blender build with OpenImageDenoise/OptiX."
+        )
+    scene.cycles.use_denoising = requested_denoise
     scene.render.resolution_x = int(manifest["resolution"]["width"])
     scene.render.resolution_y = int(manifest["resolution"]["height"])
     scene.render.resolution_percentage = 100
@@ -360,6 +450,12 @@ def render_one(plan, manifest, output_dir):
         default_exposure if configured_exposure is None else configured_exposure
     )
 
+    build_started = time.perf_counter()
+    model_cache = {}
+    imported_meshes = []
+    model_instance_hits = 0
+    model_import_count = 0
+    use_instancing = bool(manifest.get("use_instancing", True))
     build_room(plan["shelf"])
     for part in plan["shelf"]["parts"]:
         create_box(
@@ -375,7 +471,17 @@ def render_one(plan, manifest, output_dir):
     target_meshes = 0
     for spec in plan["objects"]:
         if spec.get("model_path"):
-            target_meshes += len(import_model_object(spec))
+            model_path = str(spec["model_path"])
+            cache_hit = use_instancing and model_path in model_cache
+            if not use_instancing:
+                model_cache = {}
+            mesh_objects = import_model_object(spec, model_cache)
+            if cache_hit:
+                model_instance_hits += 1
+            else:
+                model_import_count += 1
+            target_meshes += len(mesh_objects)
+            imported_meshes.extend(mesh_objects)
         elif spec.get("procedural_size"):
             sx, sy, sz = spec["procedural_size"]
             px, py, pz = spec["position"]
@@ -388,15 +494,25 @@ def render_one(plan, manifest, output_dir):
                 0.0,
                 spec["instance_id"],
             )
-            obj.rotation_euler[2] = float(spec.get("yaw_rad", 0.0))
+            obj.rotation_euler = (
+                float(spec.get("roll_rad", 0.0)),
+                float(spec.get("pitch_rad", 0.0)),
+                float(spec.get("yaw_rad", 0.0)),
+            )
 
     setup_world(plan["lighting"])
     setup_lighting(plan)
-    setup_camera(
+    camera_obj = setup_camera(
         plan["camera"],
         manifest["resolution"]["width"],
         manifest["resolution"]["height"],
     )
+    culled_objects = (
+        apply_camera_frustum_culling(camera_obj, imported_meshes)
+        if bool(manifest.get("camera_culling", False))
+        else []
+    )
+    scene_build_ms = (time.perf_counter() - build_started) * 1000.0
 
     output_path = output_dir / f"scene_{int(plan['frame_index']) + 1:02d}_cycles.png"
     scene.render.filepath = str(output_path)
@@ -409,15 +525,38 @@ def render_one(plan, manifest, output_dir):
             {
                 "scene": int(plan["frame_index"]) + 1,
                 "render_ms": elapsed_ms,
+                "scene_build_ms": scene_build_ms,
                 "objects": len(plan["objects"]),
                 "mesh_components": target_meshes,
                 "resolution": [scene.render.resolution_x, scene.render.resolution_y],
                 "samples": scene.cycles.samples,
                 "denoising": scene.cycles.use_denoising,
+                "adaptive_sampling": scene.cycles.use_adaptive_sampling,
+                "adaptive_threshold": scene.cycles.adaptive_threshold,
+                "adaptive_min_samples": scene.cycles.adaptive_min_samples,
+                "sample_clamp_indirect": scene.cycles.sample_clamp_indirect,
+                "filter_width": scene.cycles.filter_width,
+                "tile_size": scene.cycles.tile_size,
+                "use_auto_tile": scene.cycles.use_auto_tile,
+                "max_bounces": scene.cycles.max_bounces,
+                "diffuse_bounces": scene.cycles.diffuse_bounces,
+                "glossy_bounces": scene.cycles.glossy_bounces,
+                "transmission_bounces": scene.cycles.transmission_bounces,
+                "transparent_bounces": scene.cycles.transparent_max_bounces,
+                "volume_bounces": scene.cycles.volume_bounces,
+                "caustics": scene.cycles.caustics_reflective and scene.cycles.caustics_refractive,
+                "fast_gi": scene.cycles.use_fast_gi,
+                "fast_gi_bounces": scene.cycles.ao_bounces_render,
+                "persistent_data": scene.render.use_persistent_data,
+                "camera_culled_meshes": len(culled_objects),
+                "use_instancing": bool(manifest.get("use_instancing", True)),
+                "instance_cache_hits": model_instance_hits,
+                "unique_model_imports": model_import_count,
                 "device": requested_device,
                 "exposure": float(scene.view_settings.exposure),
                 "view_transform": scene.view_settings.view_transform,
                 "cuda_devices": [device.name for device in cycles_prefs.devices if device.type == "CUDA" and device.use],
+                "cpu_devices": [device.name for device in cycles_prefs.devices if device.type == "CPU" and device.use],
                 "image": str(output_path),
             }
         ),

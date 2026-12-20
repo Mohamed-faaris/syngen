@@ -1,0 +1,19 @@
+description: Dark industrial rack with solid shelves and safety rails
+shelf:
+  width_m: 1.52
+  depth_m: 0.6
+  board_thickness_m: 0.03
+  num_tiers: 3
+  tier_spacing_m: 0.44
+  base_height_m: 0.2
+  has_back_panel: true
+  back_panel_style: pegboard
+  has_side_uprights: true
+  has_price_rail: true
+  price_rail_color_rgb:
+  - 0.96
+  - 0.34
+  - 0.04
+  has_dividers: true
+  divider_count: 2
+  structure_style: industrial

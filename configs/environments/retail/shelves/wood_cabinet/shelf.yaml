@@ -1,0 +1,19 @@
+description: Cabinet-style wood display shelf
+shelf:
+  width_m: 1.38
+  depth_m: 0.52
+  board_thickness_m: 0.032
+  num_tiers: 3
+  tier_spacing_m: 0.4
+  base_height_m: 0.26
+  has_back_panel: true
+  back_panel_style: solid
+  has_side_uprights: true
+  has_price_rail: true
+  price_rail_color_rgb:
+  - 0.42
+  - 0.22
+  - 0.1
+  has_dividers: false
+  divider_count: 0
+  structure_style: wood_cabinet

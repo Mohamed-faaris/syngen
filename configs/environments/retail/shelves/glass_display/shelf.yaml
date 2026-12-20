@@ -1,0 +1,18 @@
+description: Lightweight display shelving for glass/acrylic fixtures
+shelf:
+  width_m: 1.18
+  depth_m: 0.46
+  board_thickness_m: 0.018
+  num_tiers: 4
+  tier_spacing_m: 0.31
+  base_height_m: 0.25
+  has_back_panel: true
+  back_panel_style: solid
+  has_side_uprights: true
+  has_price_rail: false
+  price_rail_color_rgb:
+  - 0.72
+  - 0.86
+  - 0.92
+  has_dividers: false
+  divider_count: 0

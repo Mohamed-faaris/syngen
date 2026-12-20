@@ -28,6 +28,9 @@ moderngl = [
     "moderngl>=5.10",
     "glcontext>=3.0",
 ]
+mitsuba = [
+    "mitsuba>=3.9.1,<4",
+]
 dev = [
     "pytest>=7.4",
 ]

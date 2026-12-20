@@ -39,6 +39,25 @@ class ModernGLBackendConfig(BaseModel):
     require_hardware: bool = False
 
 
+class MitsubaBackendConfig(BaseModel):
+    variant: Literal["llvm_ad_rgb", "scalar_rgb", "cuda_ad_rgb"] = "llvm_ad_rgb"
+    sample_count: int = Field(16, ge=1, le=4096)
+    max_depth: int = Field(8, ge=1, le=64)
+
+
+
+
+class EeveeBackendConfig(BaseModel):
+    blender_executable: str = "blender"
+    mask_backend: Literal["moderngl", "software"] = "moderngl"
+    mask_require_hardware: bool = True
+    taa_render_samples: int = Field(64, ge=1, le=4096)
+    ambient_occlusion: bool = True
+    ao_distance: float = Field(3.0, gt=0.0)
+    ao_factor: float = Field(1.15, ge=0.0, le=10.0)
+    worker_timeout_sec: int = Field(1800, ge=30)
+
+
 class BlenderProcBackendConfig(BaseModel):
     blender_executable: str = "blenderproc"
     cycles_samples: int = Field(64, ge=1)
@@ -51,7 +70,7 @@ class BlenderProcBackendConfig(BaseModel):
 
 
 class RuntimeConfig(BaseModel):
-    backend: Literal["lightweight", "blenderproc", "moderngl"] = "lightweight"
+    backend: Literal["lightweight", "blenderproc", "moderngl", "mitsuba", "eevee"] = "lightweight"
     device: Literal["auto", "cuda", "optix", "cpu"] = "auto"
     seed: int = 42
     num_images: int = Field(..., gt=0)
@@ -59,7 +78,9 @@ class RuntimeConfig(BaseModel):
     splits: SplitsConfig
     lightweight: LightweightBackendConfig = Field(default_factory=LightweightBackendConfig)
     moderngl: ModernGLBackendConfig = Field(default_factory=ModernGLBackendConfig)
+    mitsuba: MitsubaBackendConfig = Field(default_factory=MitsubaBackendConfig)
     blenderproc: BlenderProcBackendConfig = Field(default_factory=BlenderProcBackendConfig)
+    eevee: EeveeBackendConfig = Field(default_factory=EeveeBackendConfig)
 
 
 class IntRangeConfig(BaseModel):
@@ -153,6 +174,7 @@ class ShelfGeometryConfig(BaseModel):
     price_rail_color_rgb: Tuple[float, float, float] = (0.85, 0.87, 0.90)
     has_dividers: bool = False
     divider_count: int = Field(0, ge=0)
+    structure_style: Literal["gondola", "wire", "industrial", "wood_cabinet"] = "gondola"
 
 
 class EnvironmentMaterialsConfig(BaseModel):
@@ -178,6 +200,9 @@ class EnvironmentPresetConfig(BaseModel):
 
 
 class WeightedEnvironmentConfig(BaseModel):
+    environment_name: str = "default"
+    shelf_name: str = "default"
+    preset_name: str = "default"
     preset: EnvironmentPresetConfig
     weight: float = Field(..., gt=0.0)
 

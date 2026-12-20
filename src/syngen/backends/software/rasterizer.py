@@ -59,16 +59,90 @@ def _box_mesh(
     )
 
 
+def _euler_xyz_matrix(roll_rad: float, pitch_rad: float, yaw_rad: float) -> np.ndarray:
+    """Return Blender-compatible XYZ Euler rotation for column-vector transforms."""
+    cr, sr = math.cos(roll_rad), math.sin(roll_rad)
+    cp, sp = math.cos(pitch_rad), math.sin(pitch_rad)
+    cy, sy = math.cos(yaw_rad), math.sin(yaw_rad)
+    rx = np.array([[1.0, 0.0, 0.0], [0.0, cr, -sr], [0.0, sr, cr]], dtype=np.float32)
+    ry = np.array([[cp, 0.0, sp], [0.0, 1.0, 0.0], [-sp, 0.0, cp]], dtype=np.float32)
+    rz = np.array([[cy, -sy, 0.0], [sy, cy, 0.0], [0.0, 0.0, 1.0]], dtype=np.float32)
+    return rz @ ry @ rx
+
+
+def _transform_primitive_group(
+    primitives: List[MeshPrimitive],
+    position: Tuple[float, float, float],
+    yaw_rad: float,
+    value_scale: float = 1.0,
+    roll_rad: float = 0.0,
+    pitch_rad: float = 0.0,
+) -> List[MeshPrimitive]:
+    """Transform all mesh primitives as one imported Blender object/pivot group."""
+    if not primitives:
+        return []
+    rot = _euler_xyz_matrix(roll_rad, pitch_rad, yaw_rad)
+    all_rotated = np.concatenate([prim.vertices @ rot.T for prim in primitives], axis=0)
+    bounds_min = all_rotated.min(axis=0)
+    bounds_max = all_rotated.max(axis=0)
+    px, py, pz = (float(v) for v in position)
+    translation = np.array([
+        px - 0.5 * (bounds_min[0] + bounds_max[0]),
+        py - 0.5 * (bounds_min[1] + bounds_max[1]),
+        pz - bounds_min[2],
+    ], dtype=np.float32)
+    transformed = []
+    for prim in primitives:
+        vertices = prim.vertices @ rot.T + translation[None, :]
+        normals = prim.normals @ rot.T
+        base_rgb = tuple(float(np.clip(ch * value_scale, 0.0, 1.0)) for ch in prim.base_color_rgb)
+        texture = prim.texture_rgb
+        if texture is not None and abs(value_scale - 1.0) > 1e-3:
+            texture = np.clip(texture.astype(np.float32) * value_scale, 0, 255).astype(np.uint8)
+        transformed.append(MeshPrimitive(
+            vertices=vertices,
+            faces=prim.faces,
+            normals=normals,
+            uvs=prim.uvs,
+            base_color_rgb=base_rgb,
+            texture_rgb=texture,
+            roughness=prim.roughness,
+            metallic=prim.metallic,
+            texture_min_filter=prim.texture_min_filter,
+            texture_mag_filter=prim.texture_mag_filter,
+            texture_wrap_s=prim.texture_wrap_s,
+            texture_wrap_t=prim.texture_wrap_t,
+            double_sided=prim.double_sided,
+        ))
+    return transformed
+
+
 def _transform_primitive(
     prim: MeshPrimitive,
     position: Tuple[float, float, float],
     yaw_rad: float,
     value_scale: float = 1.0,
+    roll_rad: float = 0.0,
+    pitch_rad: float = 0.0,
 ) -> MeshPrimitive:
-    c, s = math.cos(yaw_rad), math.sin(yaw_rad)
-    rot = np.array([[c, -s, 0.0], [s, c, 0.0], [0.0, 0.0, 1.0]], dtype=np.float32)
-    t = np.array(position, dtype=np.float32)
-    v = prim.vertices @ rot.T + t[None, :]
+    """Apply Blender-compatible XYZ Euler rotation and ground-pivot placement.
+
+    ScenePlan positions describe the bottom-centre placement of an object. Blender
+    rotates the imported model around its origin, then offsets the pivot so the
+    rotated world-space bounding box rests on that position. Reproduce that exact
+    operation here; yaw-only transforms silently break masks for lying/tilted items.
+    """
+    rot = _euler_xyz_matrix(roll_rad, pitch_rad, yaw_rad)
+    rotated = prim.vertices @ rot.T
+    bounds_min = rotated.min(axis=0)
+    bounds_max = rotated.max(axis=0)
+    px, py, pz = (float(v) for v in position)
+    translation = np.array([
+        px - 0.5 * (bounds_min[0] + bounds_max[0]),
+        py - 0.5 * (bounds_min[1] + bounds_max[1]),
+        pz - bounds_min[2],
+    ], dtype=np.float32)
+    v = rotated + translation[None, :]
     n = prim.normals @ rot.T
     base_rgb = tuple(float(np.clip(ch * value_scale, 0.0, 1.0)) for ch in prim.base_color_rgb)
     tex = prim.texture_rgb

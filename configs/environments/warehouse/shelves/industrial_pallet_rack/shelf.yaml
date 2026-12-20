@@ -1,0 +1,19 @@
+description: Heavy-duty pallet rack with load beams and four-corner frames
+shelf:
+  width_m: 1.65
+  depth_m: 0.68
+  board_thickness_m: 0.035
+  num_tiers: 4
+  tier_spacing_m: 0.39
+  base_height_m: 0.18
+  has_back_panel: false
+  back_panel_style: open
+  has_side_uprights: true
+  has_price_rail: false
+  price_rail_color_rgb:
+  - 0.95
+  - 0.48
+  - 0.08
+  has_dividers: true
+  divider_count: 3
+  structure_style: industrial

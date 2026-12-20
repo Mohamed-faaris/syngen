@@ -1,0 +1,57 @@
+name: open_chrome_wire
+description: Wide open-sided glossy metal rack with four tiers and sparse rails.
+materials:
+  shelf_surface:
+    base_color_rgb: &id001
+    - 0.76
+    - 0.8
+    - 0.85
+    color_jitter: 0.03
+    roughness_range:
+    - 0.16
+    - 0.28
+    metallic_range:
+    - 0.45
+    - 0.78
+  back_panel:
+    base_color_rgb: *id001
+    color_jitter: 0.03
+    roughness_range:
+    - 0.5
+    - 0.8
+    metallic_range:
+    - 0.0
+    - 0.05
+  uprights:
+    base_color_rgb:
+    - 0.7031999999999999
+    - 0.736
+    - 0.7769999999999999
+    color_jitter: 0.03
+    roughness_range:
+    - 0.3
+    - 0.55
+    metallic_range:
+    - 0.15
+    - 0.45
+  background_wall:
+    base_color_rgb:
+    - 0.744
+    - 0.78
+    - 0.825
+    color_jitter: 0.06
+    roughness_range:
+    - 0.75
+    - 0.95
+    metallic_range:
+    - 0.0
+    - 0.0
+lighting_override:
+  color_temp_kelvin_range:
+  - 4800
+  - 6800
+  overhead_intensity_range:
+  - 1.0
+  - 1.6
+  under_shelf_strip_prob: 0.55
+clutter_multiplier: 0.9

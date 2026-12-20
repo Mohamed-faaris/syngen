@@ -12,9 +12,39 @@ annotations_config: "annotations.yaml"
 
 # Weighted list of shelf environment presets to sample across renders
 environments:
-  - config: "environments/white_retail_shelf.yaml"
-    weight: 0.45
-  - config: "environments/glossy_metal_rack.yaml"
-    weight: 0.30
-  - config: "environments/cluttered_aisle.yaml"
-    weight: 0.25
+  - environment: retail
+    shelf: gondola
+    preset: matte_white
+    weight: 1.0
+  - environment: retail
+    shelf: gondola
+    preset: warm_cluttered_aisle
+    weight: 1.0
+  - environment: retail
+    shelf: compact_pegboard
+    preset: cool_compact
+    weight: 1.0
+  - environment: retail
+    shelf: wire_rack
+    preset: open_chrome_wire
+    weight: 1.0
+  - environment: retail
+    shelf: wood_cabinet
+    preset: warm_oak
+    weight: 1.0
+  - environment: retail
+    shelf: glass_display
+    preset: cool_glass
+    weight: 1.0
+  - environment: retail
+    shelf: glossy_steel_rack
+    preset: brushed_steel
+    weight: 1.0
+  - environment: warehouse
+    shelf: industrial_pallet_rack
+    preset: heavy_duty_grey
+    weight: 1.0
+  - environment: warehouse
+    shelf: industrial_panel_rack
+    preset: graphite_safety_orange
+    weight: 1.0

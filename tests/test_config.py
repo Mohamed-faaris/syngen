@@ -15,7 +15,12 @@ class TestConfigLoading(unittest.TestCase):
     def test_load_default_pipeline_config(self) -> None:
         cfg = load_pipeline_config(REPO_ROOT / "configs" / "pipeline.yaml")
         self.assertEqual(cfg.runtime.backend, "lightweight")
-        self.assertEqual(len(cfg.environments), 3)
+        self.assertEqual(len(cfg.environments), 9)
+        identities = {(entry.environment_name, entry.shelf_name, entry.preset_name) for entry in cfg.environments}
+        self.assertIn(("warehouse", "industrial_pallet_rack", "heavy_duty_grey"), identities)
+        self.assertIn(("retail", "wood_cabinet", "warm_oak"), identities)
+        styles = {entry.preset.shelf.structure_style for entry in cfg.environments}
+        self.assertTrue({"gondola", "wire", "industrial", "wood_cabinet"}.issubset(styles))
         self.assertTrue(cfg.annotations.formats.yolo)
         self.assertTrue(cfg.annotations.formats.coco)
         self.assertTrue(cfg.annotations.formats.instance_masks)

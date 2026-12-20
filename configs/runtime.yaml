@@ -46,3 +46,22 @@ blenderproc:
   use_physics_drop: true
   physics_simulation_steps: 40
   worker_timeout_sec: 1800
+
+# Mitsuba 3 path tracer. Jetson Orin should use the LLVM CPU JIT variant.
+# cuda_ad_rgb requires the OptiX runtime (libnvoptix.so.1), missing on tested Orin.
+mitsuba:
+  variant: "llvm_ad_rgb"
+  sample_count: 16
+  max_depth: 8
+
+# Blender Eevee RGB backend. ModernGL on the Orin GPU generates integer
+# instance masks using the same ScenePlan and calibrated camera.
+eevee:
+  blender_executable: "blender"
+  mask_backend: "moderngl"
+  mask_require_hardware: true
+  taa_render_samples: 64
+  ambient_occlusion: true
+  ao_distance: 3.0
+  ao_factor: 1.15
+  worker_timeout_sec: 1800

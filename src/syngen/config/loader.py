@@ -39,6 +39,17 @@ def _parse_override_value(raw: str) -> Any:
     return yaml.safe_load(raw)
 
 
+def _deep_merge(base: Dict[str, Any], override: Dict[str, Any]) -> Dict[str, Any]:
+    """Merge nested environment/shelf/preset mappings; preset values win."""
+    result = dict(base)
+    for key, value in override.items():
+        if isinstance(value, dict) and isinstance(result.get(key), dict):
+            result[key] = _deep_merge(result[key], value)
+        else:
+            result[key] = value
+    return result
+
+
 def _apply_dot_override(data: Dict[str, Any], dotted_key: str, value: Any) -> None:
     keys = dotted_key.split(".")
     cursor: Any = data
@@ -99,13 +110,36 @@ def load_pipeline_config(
 
     env_entries: List[Dict[str, Any]] = []
     for entry in master.get("environments", []):
-        env_path = (base_dir / entry["config"]).resolve()
-        env_entries.append(
-            {
-                "preset": _read_yaml(env_path),
-                "weight": entry.get("weight", 1.0),
-            }
-        )
+        if "config" in entry:  # Backwards-compatible flat preset format.
+            env_path = (base_dir / entry["config"]).resolve()
+            preset_data = _read_yaml(env_path)
+            env_name = entry.get("environment", preset_data.get("name", "default"))
+            shelf_name = entry.get("shelf", "default")
+            preset_name = entry.get("preset", preset_data.get("name", env_path.stem))
+        else:
+            env_name = entry["environment"]
+            shelf_name = entry["shelf"]
+            preset_name = entry["preset"]
+            env_root = base_dir / "environments" / env_name
+            env_data = _read_yaml(env_root / "environment.yaml")
+            shelf_data = _read_yaml(env_root / "shelves" / shelf_name / "shelf.yaml")
+            preset_data = _read_yaml(
+                env_root / "shelves" / shelf_name / "presets" / f"{preset_name}.yaml"
+            )
+            preset_data = _deep_merge(env_data, shelf_data)
+            preset_data = _deep_merge(preset_data, preset_data_override := _read_yaml(
+                env_root / "shelves" / shelf_name / "presets" / f"{preset_name}.yaml"
+            ))
+            # Stable display name while preserving the three-level identity.
+            preset_data["name"] = preset_name
+            preset_data["description"] = preset_data_override.get("description", "")
+        env_entries.append({
+            "environment_name": env_name,
+            "shelf_name": shelf_name,
+            "preset_name": preset_name,
+            "preset": preset_data,
+            "weight": entry.get("weight", 1.0),
+        })
 
     output_dir = master["output_dir"]
     if not Path(output_dir).is_absolute():
@@ -141,6 +175,9 @@ def load_pipeline_config(
         annotations=AnnotationsConfig(**assembled["annotations"]),
         environments=[
             WeightedEnvironmentConfig(
+                environment_name=e["environment_name"],
+                shelf_name=e["shelf_name"],
+                preset_name=e["preset_name"],
                 preset=EnvironmentPresetConfig(**e["preset"]),
                 weight=e["weight"],
             )

@@ -1,0 +1,19 @@
+description: Solid formed-steel shelves with a rigid metal frame
+shelf:
+  width_m: 1.35
+  depth_m: 0.48
+  board_thickness_m: 0.028
+  num_tiers: 3
+  tier_spacing_m: 0.38
+  base_height_m: 0.28
+  has_back_panel: false
+  back_panel_style: open
+  has_side_uprights: true
+  has_price_rail: false
+  price_rail_color_rgb:
+  - 0.96
+  - 0.96
+  - 0.96
+  has_dividers: false
+  divider_count: 0
+  structure_style: industrial

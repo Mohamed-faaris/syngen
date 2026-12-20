@@ -1,0 +1,61 @@
+name: warm_cluttered_aisle
+description: Warm-lit off-white/cream shelving with denser white and blue distractor
+  boxes and tighter vertical clearance.
+materials:
+  shelf_surface:
+    base_color_rgb:
+    - 0.93
+    - 0.91
+    - 0.87
+    color_jitter: 0.04
+    roughness_range:
+    - 0.4
+    - 0.68
+    metallic_range:
+    - 0.0
+    - 0.08
+  back_panel:
+    base_color_rgb:
+    - 0.89
+    - 0.88
+    - 0.85
+    color_jitter: 0.04
+    roughness_range:
+    - 0.55
+    - 0.82
+    metallic_range:
+    - 0.0
+    - 0.05
+  uprights:
+    base_color_rgb:
+    - 0.76
+    - 0.76
+    - 0.74
+    color_jitter: 0.05
+    roughness_range:
+    - 0.35
+    - 0.6
+    metallic_range:
+    - 0.2
+    - 0.5
+  background_wall:
+    base_color_rgb:
+    - 0.84
+    - 0.82
+    - 0.78
+    color_jitter: 0.08
+    roughness_range:
+    - 0.75
+    - 0.95
+    metallic_range:
+    - 0.0
+    - 0.0
+lighting_override:
+  color_temp_kelvin_range:
+  - 2800
+  - 4500
+  overhead_intensity_range:
+  - 0.7
+  - 1.35
+  under_shelf_strip_prob: 0.35
+clutter_multiplier: 1.6

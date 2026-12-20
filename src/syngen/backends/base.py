@@ -19,9 +19,11 @@ class RenderFrame:
 
     plan: ScenePlan
     rgb: np.ndarray                                         # (H, W, 3) uint8 RGB
-    instance_mask: np.ndarray                               # (H, W) uint16; 0 = background, >0 = instance_id
+    instance_mask: np.ndarray                               # (H, W) integer IDs; 0 = background, >0 = instance_id
     instance_to_class: Dict[int, int] = field(default_factory=dict)
     unoccluded_areas: Optional[Dict[int, int]] = None       # Optional pixel counts without occlusion
+    depth_m: Optional[np.ndarray] = None                    # Optional HxW float32 metric depth
+    metadata: Dict[str, object] = field(default_factory=dict)
 
 
 class RenderBackend(ABC):

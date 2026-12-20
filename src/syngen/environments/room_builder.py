@@ -5,7 +5,22 @@ independent and can be reused in any environment.
 """
 from __future__ import annotations
 
-from typing import Any, Dict, Iterable, List, Sequence, Tuple
+from typing import Any, Callable, Dict, Iterable, List, Sequence, Tuple
+
+
+_FIXTURE_BUILDERS: Dict[str, Callable[[Dict[str, Any]], List[Dict[str, Any]]]] = {}
+
+
+def register_environment_fixture(kind: str, builder: Callable[[Dict[str, Any]], List[Dict[str, Any]]]) -> None:
+    """Register an external fixture type without modifying SynGen core geometry code."""
+    key = kind.strip()
+    if not key:
+        raise ValueError("Fixture kind must not be empty")
+    if key in _FIXTURE_BUILDERS:
+        raise ValueError("Fixture builder already registered: {}".format(key))
+    if not callable(builder):
+        raise TypeError("Fixture builder must be callable")
+    _FIXTURE_BUILDERS[key] = builder
 
 
 def _part(name: str, center: Sequence[float], size: Sequence[float],
@@ -27,6 +42,9 @@ def _part(name: str, center: Sequence[float], size: Sequence[float],
 def _expand_fixture(fixture: Dict[str, Any]) -> List[Dict[str, Any]]:
     name = str(fixture["name"])
     kind = str(fixture.get("kind", "box"))
+    custom_builder = _FIXTURE_BUILDERS.get(kind)
+    if custom_builder is not None:
+        return custom_builder(fixture)
     cx, cy, cz = (float(v) for v in fixture["center"])
     width, depth, height = (float(v) for v in fixture["size"])
     color = fixture["color_rgb"]

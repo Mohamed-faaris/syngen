@@ -35,3 +35,9 @@ def build_backend(
         supported = ", ".join(sorted(BACKENDS))
         raise ValueError(f"Unsupported backend '{backend_name}'. Available: {supported}") from exc
     return backend_type(cfg, loaded_targets, loaded_distractors)
+
+
+def engine_descriptors():
+    """Return renderer capability descriptors without changing legacy loading."""
+    from syngen.render_engine.legacy_adapter import legacy_descriptors
+    return legacy_descriptors()

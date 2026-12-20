@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "syngen"
-version = "0.1.0"
-description = "Config-driven 3D-to-2D synthetic data pipeline for white-shelf object detection (dual lightweight rasterizer + BlenderProc2 Cycles)."
+version = "0.2.0"
+description = "Standalone synthetic dataset generation engine for instance segmentation across general environments."
 readme = "README.md"
 requires-python = ">=3.9"
 dependencies = [
@@ -30,6 +30,9 @@ moderngl = [
 ]
 mitsuba = [
     "mitsuba>=3.9.1,<4",
+]
+usd = [
+    "usd-core>=24.3",
 ]
 dev = [
     "pytest>=7.4",

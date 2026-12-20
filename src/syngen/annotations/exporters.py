@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
@@ -14,6 +14,8 @@ from PIL import Image
 
 from syngen.backends.base import RenderFrame
 from syngen.config.schemas import PipelineConfig
+from syngen.ground_truth.instances import derive_instances, validate_instance_pass
+from syngen.dataset.adapters import dataset_spec_from_pipeline_config
 
 
 @dataclass
@@ -60,12 +62,16 @@ class DatasetExporter:
 
     def __init__(self, cfg: PipelineConfig) -> None:
         self.cfg = cfg
+        self.dataset_spec = dataset_spec_from_pipeline_config(cfg)
+        self.asset_manifest: List[Dict[str, Any]] = []
         self.out_dir = Path(cfg.output_dir)
         self.class_map = cfg.class_map()
         self._coco_state: Dict[str, Dict[str, Any]] = {}
         self._next_image_id: Dict[str, int] = {}
         self._next_ann_id: Dict[str, int] = {}
         self._qc_count: Dict[str, int] = {}
+        self._quality_records: List[Dict[str, Any]] = []
+        (self.out_dir / "quality").mkdir(parents=True, exist_ok=True)
 
         for split in ("train", "val", "test"):
             (self.out_dir / "images" / split).mkdir(parents=True, exist_ok=True)
@@ -97,62 +103,84 @@ class DatasetExporter:
         if cfg.annotations.formats.coco:
             (self.out_dir / "annotations").mkdir(parents=True, exist_ok=True)
 
+    def set_asset_manifest(self, assets: List[Dict[str, Any]]) -> None:
+        self.asset_manifest = list(assets)
+
+    def record_quality(self, sample_id: str, report: Any) -> None:
+        """Persist generation-time quality results; this is not model evaluation."""
+        record = {
+            "sample_id": sample_id,
+            "accepted": bool(report.accepted),
+            "errors": list(report.errors),
+            "warnings": list(report.warnings),
+        }
+        self._quality_records.append(record)
+        with (self.out_dir / "quality" / "validation.jsonl").open("a", encoding="utf-8") as stream:
+            stream.write(json.dumps(record) + "\n")
+
     def _extract_instances(self, frame: RenderFrame) -> Tuple[List[InstanceAnnotation], np.ndarray]:
         f_cfg = self.cfg.annotations.filtering
-        h, w = frame.instance_mask.shape
-        clean_mask = np.zeros_like(frame.instance_mask, dtype=np.uint16)
+        validate_instance_pass(frame.instance_mask, frame.instance_to_class, frame.rgb.shape[:2])
+        records, clean_mask = derive_instances(
+            frame.instance_mask,
+            frame.instance_to_class,
+            frame.unoccluded_areas,
+            min_area_px=f_cfg.min_bbox_area_px,
+            min_visibility_ratio=f_cfg.min_visibility_ratio,
+        )
         instances: List[InstanceAnnotation] = []
-
-        for iid, class_id in sorted(frame.instance_to_class.items()):
-            binary = (frame.instance_mask == iid).astype(np.uint8)
-            area_px = int(binary.sum())
-            if area_px < f_cfg.min_bbox_area_px:
-                continue
-
-            if frame.unoccluded_areas and frame.unoccluded_areas.get(iid, 0) > 0:
-                vis_ratio = min(1.0, float(area_px) / float(frame.unoccluded_areas[iid]))
-            else:
-                vis_ratio = 1.0
-            if vis_ratio < f_cfg.min_visibility_ratio:
-                continue
-
-            ys, xs = np.nonzero(binary)
-            x_min, x_max = int(xs.min()), int(xs.max())
-            y_min, y_max = int(ys.min()), int(ys.max())
-            if f_cfg.clip_boxes_to_image:
-                x_min = max(0, min(w - 1, x_min))
-                x_max = max(0, min(w - 1, x_max))
-                y_min = max(0, min(h - 1, y_min))
-                y_max = max(0, min(h - 1, y_max))
-
-            bw = x_max - x_min + 1
-            bh = y_max - y_min + 1
+        for record in records:
+            x_min, y_min, bw, bh = record.bbox_xywh
             if bw < f_cfg.min_bbox_side_px or bh < f_cfg.min_bbox_side_px:
+                clean_mask[clean_mask == record.instance_id] = 0
                 continue
-
+            binary = (clean_mask == record.instance_id).astype(np.uint8)
+            need_polygons = (
+                self.cfg.annotations.formats.yolo or self.cfg.annotations.coco.include_polygons
+            )
             polygons = (
                 _extract_polygons(binary, self.cfg.annotations.coco.polygon_simplify_epsilon)
-                if self.cfg.annotations.coco.include_polygons
-                else []
+                if need_polygons else []
             )
-            clean_mask[binary > 0] = iid
-            instances.append(
-                InstanceAnnotation(
-                    instance_id=iid,
-                    class_id=class_id,
-                    class_name=self.class_map.get(class_id, str(class_id)),
-                    bbox_xywh=(x_min, y_min, bw, bh),
-                    area_px=area_px,
-                    visibility_ratio=vis_ratio,
-                    polygons=polygons,
-                )
-            )
+            instances.append(InstanceAnnotation(
+                instance_id=record.instance_id,
+                class_id=record.class_id,
+                class_name=self.class_map.get(record.class_id, str(record.class_id)),
+                bbox_xywh=(x_min, y_min, bw, bh),
+                area_px=record.area_px,
+                visibility_ratio=record.visibility_ratio,
+                polygons=polygons,
+            ))
         return instances, clean_mask
 
-    def add_frame(self, frame: RenderFrame, rgb_final: np.ndarray) -> List[InstanceAnnotation]:
+    def add_frame(self, frame: RenderFrame, rgb_final: np.ndarray, scene_artifact: Any = None) -> List[InstanceAnnotation]:
         split = frame.plan.split
         stem = f"{frame.plan.environment_name}_{frame.plan.frame_index:06d}"
         h, w = rgb_final.shape[:2]
+        if scene_artifact is not None:
+            metadata_dir = self.out_dir / "metadata"
+            metadata_dir.mkdir(parents=True, exist_ok=True)
+            scenario = scene_artifact.scenario
+            scenario_payload = asdict(scenario) if scenario is not None else {}
+            scenario_payload.update({
+                "scene_id": scene_artifact.scene_id,
+                "frame_index": int(frame.plan.frame_index),
+                "seed": int(frame.plan.seed),
+                "environment": frame.plan.environment_name,
+                "instance_registry": list(scene_artifact.metadata.get("instance_registry", [])),
+            })
+            with (metadata_dir / "scenarios.jsonl").open("a", encoding="utf-8") as stream:
+                stream.write(json.dumps(scenario_payload, default=str) + "\n")
+            render_payload = {
+                "scene_id": scene_artifact.scene_id,
+                "engine": self.cfg.runtime.backend,
+                "width": int(w),
+                "height": int(h),
+                "seed": int(frame.plan.seed),
+                "backend_metadata": frame.metadata,
+            }
+            with (metadata_dir / "render_runs.jsonl").open("a", encoding="utf-8") as stream:
+                stream.write(json.dumps(render_payload, default=str) + "\n")
 
         # 1. Save RGB image
         img_rel = f"images/{split}/{stem}.png"
@@ -165,12 +193,20 @@ class DatasetExporter:
         if self.cfg.annotations.formats.yolo:
             yolo_lines: List[str] = []
             for ann in instances:
-                x, y, bw, bh = ann.bbox_xywh
-                cx = (x + 0.5 * bw) / w
-                cy = (y + 0.5 * bh) / h
-                nw = bw / w
-                nh = bh / h
-                yolo_lines.append(f"{ann.class_id} {cx:.6f} {cy:.6f} {nw:.6f} {nh:.6f}")
+                # YOLO instance-segmentation format: class followed by normalized polygon points.
+                # A single external contour is used because the standard YOLO row represents one ring.
+                if not ann.polygons:
+                    continue
+                polygon = max(
+                    ann.polygons,
+                    key=lambda pts: cv2.contourArea(np.asarray(pts, dtype=np.float32).reshape(-1, 1, 2)),
+                )
+                coords = []
+                for index in range(0, len(polygon), 2):
+                    coords.extend((polygon[index] / w, polygon[index + 1] / h))
+                if len(coords) >= 6:
+                    yolo_lines.append("{} {}".format(
+                        ann.class_id, " ".join("{:.6f}".format(value) for value in coords)))
             (self.out_dir / "labels" / split / f"{stem}.txt").write_text(
                 "\n".join(yolo_lines) + ("\n" if yolo_lines else ""),
                 encoding="utf-8",
@@ -178,7 +214,11 @@ class DatasetExporter:
 
         # 4. Instance Segmentation PNGs (16-bit exact IDs + optional colorized preview)
         if self.cfg.annotations.formats.instance_masks:
-            Image.fromarray(clean_mask).save(self.out_dir / "masks" / split / f"{stem}.png")
+            if int(clean_mask.max(initial=0)) <= 65535:
+                Image.fromarray(clean_mask.astype(np.uint16)).save(self.out_dir / "masks" / split / f"{stem}.png")
+            else:
+                # Keep exact uint32 IDs when a scene exceeds the PNG-16 ID range.
+                np.save(self.out_dir / "masks" / split / f"{stem}.npy", clean_mask.astype(np.uint32))
             if self.cfg.annotations.masks.save_color_preview:
                 color_mask = np.zeros((h, w, 3), dtype=np.uint8)
                 for ann in instances:
@@ -197,6 +237,8 @@ class DatasetExporter:
                     "height": h,
                     "environment": frame.plan.environment_name,
                     "kelvin": round(frame.plan.lighting.kelvin, 1),
+                    "seed": int(frame.plan.seed),
+                    "scene_id": scene_artifact.scene_id if scene_artifact is not None else None,
                 }
             )
             for ann in instances:
@@ -278,9 +320,37 @@ class DatasetExporter:
             }
             (self.out_dir / "data.yaml").write_text(yaml.safe_dump(data_yaml, sort_keys=False), encoding="utf-8")
 
+        specification = asdict(self.dataset_spec)
+        (self.out_dir / "specification.json").write_text(
+            json.dumps(specification, indent=2), encoding="utf-8")
+        (self.out_dir / "classes.json").write_text(
+            json.dumps([asdict(item) for item in self.dataset_spec.classes], indent=2), encoding="utf-8")
+        (self.out_dir / "assets.json").write_text(
+            json.dumps(self.asset_manifest, indent=2), encoding="utf-8")
+        (self.out_dir / "dataset.json").write_text(json.dumps({
+            "name": self.dataset_spec.name,
+            "generator": "syngen",
+            "generator_version": "0.2.0",
+            "seed": self.dataset_spec.seed,
+            "specification": "specification.json",
+            "classes": "classes.json",
+            "assets": "assets.json",
+        }, indent=2), encoding="utf-8")
+
+        quality_summary = {
+            "samples_checked": len(self._quality_records),
+            "accepted": sum(1 for item in self._quality_records if item["accepted"]),
+            "rejected": sum(1 for item in self._quality_records if not item["accepted"]),
+            "records_file": "quality/validation.jsonl",
+        }
+        (self.out_dir / "quality" / "validation.json").write_text(
+            json.dumps(quality_summary, indent=2), encoding="utf-8")
+
         summary = {
             "project_name": self.cfg.project_name,
             "backend": self.cfg.runtime.backend,
+            "quality": quality_summary,
+            "assets": len(self.asset_manifest),
             "splits": {
                 split: {
                     "images": len(self._coco_state[split]["images"]),

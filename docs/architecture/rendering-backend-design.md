@@ -1,6 +1,6 @@
 # SynGen Rendering Architecture Proposal
 
-Status: proposal only. The current implementation has not been reorganized.
+Status: migration in progress. The implementation now provides separate `scene_generator/` and `render_engine/` packages, a ScenePlan-to-USD compiler, immutable USD snapshot manifests, render-job/pass contracts, capability descriptors, plugin registries and a legacy backend adapter. Existing backend source files remain in `backends/` for compatibility; this is not yet a complete backend-directory move.
 
 ## 1. Current repository structure
 
@@ -55,7 +55,7 @@ The current abstraction is a good starting point: `RenderBackend` already exists
 
 | Current file | What it owns today | Concern |
 |---|---|---|
-| `backends/base.py` | Abstract backend and `RenderFrame` | Output contract is too small: no depth field or declared capabilities |
+| `backends/base.py` | Abstract backend and `RenderFrame` | Depth and metadata are optional; capabilities are declared separately in Render Engine |
 | `backends/lightweight.py` | Software rasterizer, PyRender setup, engine auto-selection, ScenePlan-to-drawable conversion, shading/AO | Several independent engines and responsibilities are coupled in one large file |
 | `backends/blenderproc_backend.py` | Subprocess lifecycle, manifest serialization, result loading | Also owns orchestration details that could be shared |
 | `backends/_bproc_worker.py` | Blender scene construction, import, camera, lighting, Cycles and segmentation | Blender-specific implementation; this should remain isolated |
@@ -69,7 +69,7 @@ Specific observations:
 - `LightweightBackend` contains both `_SoftwareRasterizer` and `_render_pyrender()`, as well as drawable construction.
 - `pipeline._build_backend()` uses a conditional chain, so every new backend requires another pipeline edit.
 - The software rasterizer and PyRender path derive camera intrinsics from a single FOV and centered principal point. A calibrated camera matrix is not currently a first-class scene input.
-- `RenderFrame` contains RGB and instance mask but not metric depth. The PyRender path computes depth but does not return it.
+- `RenderFrame` now supports optional metric depth. ModernGL returns metric depth; the PyRender path still computes depth internally without exposing it in `RenderFrame`.
 - PyRender encodes instance IDs into two 8-bit colour channels; ModernGL can write integer IDs directly to an integer attachment.
 - BlenderProc imports original GLB files in its worker to preserve imported materials/textures, while the lightweight route consumes the normalized `LoadedMesh` representation. These are two asset-to-renderer paths that need a documented common contract.
 
@@ -297,17 +297,11 @@ Use one fixed ScenePlan and a simple known scene (plane + box + occluder). Compa
 ### Jetson benchmark
 Record renderer/device/driver, resolution, triangle count, draw calls, warm-up count, median/P95 frame time, FPS, CPU/GPU utilization, memory, and separate timings for RGB, depth and segmentation. Benchmark the actual Syngen shelf scene after the synthetic triangle smoke test.
 
-## 9. Immediate next implementation task
+## 9. Next backend migration steps
 
-The first code refactor should be extraction-only:
-1. Move `_SoftwareRasterizer` and its shading helpers into `rendering/backends/software/rasterizer.py`.
-2. Move PyRender scene construction into `rendering/backends/pyrender/backend.py`.
-3. Keep `LightweightBackend` as a temporary compatibility facade delegating to those two implementations.
-4. Add backend contract tests before changing the pipeline or adding ModernGL.
+The next steps are to add full texture-aware USD material authoring, make calibrated camera intrinsics a first-class scene contract, validate OpenUSD compilation on a supported ARM64 build, and migrate each backend to emit `PassResult` natively. Preserve the current batch interface until benchmarks show a replacement is safe.
 
-This reduces risk: it creates clean seams for ModernGL without changing placement, randomization, dataset formats or BlenderProc behaviour.
-
-## Implemented in this branch
+## 10. Implemented in this branch
 
 - The original software rasterizer now lives in `backends/software/rasterizer.py`.
 - PyRender scene creation and framebuffer work now live in `backends/pyrender/backend.py`.
@@ -319,3 +313,64 @@ This reduces risk: it creates clean seams for ModernGL without changing placemen
 - The existing annotation writer still exports uint16 instance masks; ModernGL rejects IDs above 65535 instead of silently truncating them.
 
 Select the renderer with `runtime.backend: moderngl` and install the optional dependencies with `pip install -e '.[moderngl]'`. Set `runtime.moderngl.require_hardware: true` to reject software GL implementations.
+
+
+## 11. Accepted architecture decisions
+
+The following decision is accepted and should guide the subsequent design and implementation work:
+
+- [ADR 0001: Immutable USD snapshots for render jobs](decisions/0001-immutable-usd-snapshots.md) — render jobs consume immutable USD scene revisions; snapshots can be reused across render jobs, and referenced assets are pinned by immutable identity.
+- [SynGen USD Scene Profile 1.0](usd-scene-profile.md) — initial stage invariants, supported semantic scope, snapshot manifest, and runtime access rules.
+
+The two-part architecture and core render/pass interfaces are now represented in code. Remaining work is to complete texture-aware USD authoring, calibrated camera support, runtime capability probing, external plugin packaging, and migration of individual backend implementations.
+
+### Snapshot implementation status
+
+`syngen.scene_snapshot.SnapshotManager` now provides the first implementation slice: USD profile checks, dependency enumeration, content hashing, deterministic snapshot IDs, manifest persistence/loading, and dependency verification. The USD compiler and render-job contract now exist, but the standard dataset pipeline still uses the legacy `ScenePlan` path; switching the default pipeline to immutable USD snapshots remains a separate migration. OpenUSD is an optional platform dependency and the real-stage integration test is skipped when `pxr` is unavailable.
+
+
+## 12. Implemented migration slice (2026-12-20)
+
+The repository now contains two logical application boundaries:
+
+- `scene_generator/`: `SceneGenerator` delegates deterministic planning to the
+  existing placement domain and returns a `SceneArtifact`. `usd_compiler.py`
+  compiles the current normalized drawable representation into a USD stage.
+- `render_engine/`: render-pass and render-job contracts, engine capability
+  descriptors, a descriptor registry, a plugin-factory registry, pass assembly
+  validation, and a compatibility adapter for existing `RenderBackend` classes.
+
+`pipeline.py` now calls `SceneGenerator`, selects an engine through the capability registry, and routes batched outputs through `RenderJob`, `PassResult` and pass assembly. `RenderFrame` has optional metric-depth and metadata fields so backends can add outputs without breaking existing exporters.
+
+### Deliberate limitations
+
+1. Existing backends remain under `syngen/backends/`; moving them now would
+   create broad import churn without changing their renderer behavior.
+2. The legacy adapter exposes only passes actually returned by a backend.
+   ModernGL provides metric depth; other legacy backends do not currently
+   expose depth through `RenderFrame`.
+3. USD compilation currently expands normalized meshes and procedural room
+   geometry. It rejects texture-bearing primitives rather than silently
+   dropping textures. Full texture authoring, complete calibrated camera
+   metadata and physics/animation authoring remain outstanding.
+4. The USD compiler and dependency resolver require OpenUSD (`pxr`). It was not
+   installed on the target `e-con` Python environment during this migration;
+   its real-stage integration test remains skipped there.
+5. The pass assembler enforces snapshot/scene/camera/dimension identity, but
+   existing renderers do not yet produce `PassResult` directly. The compatibility
+   adapter derives a deterministic scene fingerprint and marks legacy output as
+   non-USD snapshot data.
+6. Plugin registration is explicit and in-process. Python entry-point discovery,
+   third-party packaging, worker isolation and remote render workers are deferred.
+7. ARM64 declarations describe code-level support candidates, not a guarantee
+   that every optional native dependency or GPU driver is available on Jetson.
+   Runtime capability probing is still required.
+
+### Validation performed
+
+- Render Engine contract tests: 8 passed.
+- Scene snapshot tests: 8 passed, 1 skipped because OpenUSD is unavailable.
+- Python bytecode compilation and `git diff --check` passed.
+- The full pipeline suite was not run in the system Python because Pydantic is
+  absent from that interpreter. Use the project environment with the declared
+  dependencies before merging.

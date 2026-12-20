@@ -1,6 +1,6 @@
 # SynGen
 
-Config-driven 3D-to-2D synthetic data generation pipeline built for detecting **white-and-blue boxes on mostly white shelves**.
+Standalone, config-driven synthetic dataset generation engine for **instance segmentation** across general environments. SynGen generates RGB images, exact instance-ID masks, annotations, quality reports, and training-ready dataset exports. Model training and evaluation are external responsibilities.
 
 ## Key Features
 
@@ -14,7 +14,10 @@ Config-driven 3D-to-2D synthetic data generation pipeline built for detecting **
   - `white_retail_shelf.yaml`: Matte white laminate gondola with solid back panel and price rails.
   - `glossy_metal_rack.yaml`: Semi-gloss powder-coated white metal rack with cool LEDs and specular highlights.
   - `cluttered_aisle.yaml`: Warm-lit off-white/cream shelves with denser white/blue hard-negative distractors and blue price rails.
-- **Unified Annotations**: Exports **YOLO** (`labels/<split>/*.txt` + `data.yaml`), **COCO JSON** (`annotations/instances_<split>.json` with simplified polygons), **16-bit Instance Segmentation PNGs** (`masks/<split>/*.png`), and visual **QC Overlays** (`qc/<split>/*_qc.jpg`).
+- **Instance Ground Truth**: Exact integer instance IDs, per-instance class registry, visible masks, boxes, areas, visibility ratios, and annotation validation.
+- **Instance Segmentation Exports**: YOLO polygon labels (largest visible external contour per instance), COCO instance segmentation JSON, lossless instance masks (16-bit PNG or uint32 NPY when required), and visual QC overlays.
+- **Programmatic API**: `SynGenClient` exposes generation to external Python programs without coupling them to internal pipeline modules.
+- **Strict Responsibility Boundary**: SynGen generates and validates datasets. Model training, evaluation, failure analysis, and deciding what to generate are owned by the external ecosystem.
 
 ## Quickstart (Cloud GPU: Colab / RunPod / AWS)
 
@@ -251,3 +254,83 @@ build guide requires GCC 14, and NVIDIA does not provide an official OpenCL
 runtime for Jetson. A source build and CUDA-specific validation are required
 before this engine can be safely enabled here. The x86-64 Linux wheel is not
 compatible with Orin.
+
+## USD scene snapshots (initial foundation)
+
+SynGen's accepted architecture uses OpenUSD as its canonical scene contract. The initial snapshot manager validates a file-backed USD stage against the SynGen profile (Z-up, metres, and a valid `defaultPrim`), pins resolved dependencies by SHA-256, and persists a deterministic snapshot manifest. Verify a snapshot before a render job starts.
+
+Install OpenUSD bindings where a compatible build is available:
+
+```bash
+pip install -e '.[usd]'
+```
+
+Example:
+
+```python
+from pathlib import Path
+from syngen.scene_snapshot import SnapshotManager
+
+manager = SnapshotManager(Path('runs/snapshots'))
+snapshot = manager.create(
+    Path('scene.usda'),
+    random_seed=42,
+    metadata={'generator': 'syngen'},
+)
+manager.verify(snapshot)
+```
+
+This is the first migration slice, not yet the active rendering pipeline: current backends still consume `ScenePlan`. Snapshot inputs will become the render-job boundary after the USD scene compiler and composable render contracts are implemented. On platforms without a compatible `usd-core` wheel (including some ARM64 environments), install a platform-compatible OpenUSD build.
+
+
+## Architecture boundaries
+
+SynGen is organized around two logical subsystems:
+
+- **Scene Generator** (`src/syngen/scene_generator/`) owns deterministic scene
+  planning and the USD scene compiler. It returns renderer-neutral scene artifacts.
+- **Render Engine** (`src/syngen/render_engine/`) owns render jobs, engine
+  capabilities, adapters, plugin registries and composable pass validation.
+
+The existing backend implementations remain in `src/syngen/backends/` behind a
+compatibility adapter. The main pipeline now routes RGB and instance-ID outputs
+through the Render Engine job/pass contract while preserving batched rendering.
+OpenUSD snapshot support is an optional dependency; it is not yet the default
+pipeline input. See `docs/architecture/rendering-backend-design.md` for migration
+status and known limitations.
+
+
+## Programmatic Generation API
+
+Other programs can request datasets through the public Python client. The caller owns model evaluation and decides which configuration/distributions to request; SynGen only generates and validates the requested data.
+
+```python
+from syngen import SynGenClient
+
+client = SynGenClient()
+result = client.generate(
+    config_path="configs/pipeline.yaml",
+    overrides=[
+        "runtime.num_images=500",
+        "runtime.backend=moderngl",
+        "runtime.seed=42",
+    ],
+)
+
+print(result.output_dir)
+print(result.summary)
+```
+
+The first public transport is in-process Python. A network service can be added behind the same request/result contract when a real deployment requirement exists; SynGen does not require a server to be used programmatically.
+
+## Architecture Boundary
+
+- **External ecosystem:** training, model evaluation, failure analysis, and deciding which data to request.
+- **SynGen:** dataset specification, scenario/scene generation, asset handling, rendering, ground-truth creation, sample quality control, export, and artifact provenance.
+
+Quality control verifies generated images and annotations only. It does not evaluate a trained model.
+
+
+### Extending environment fixtures
+
+Environment layout identifiers and fixture `kind` values are open strings rather than closed enums. A Python integration can register a custom fixture builder with `syngen.environments.room_builder.register_environment_fixture(kind, builder)`. The builder receives the fixture dictionary and returns the environment geometry parts. Built-in fixture kinds remain available.

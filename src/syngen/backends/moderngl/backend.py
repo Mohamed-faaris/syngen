@@ -691,6 +691,8 @@ class ModernGLBackend(RenderBackend):
             instance_mask=instance_mask.astype(np.uint16, copy=False),
             instance_to_class=instance_to_class,
             unoccluded_areas=None,
+            depth_m=depth_m.astype(np.float32, copy=False),
+            metadata={"depth_units": "meters", "depth_background": 0.0},
         )
 
     def render_batch(self, plans: Iterable[ScenePlan]) -> Iterator[RenderFrame]:

@@ -23,7 +23,7 @@ def validate_dataset(dataset_dir: Path) -> int:
         coco_path = dataset_dir / "annotations" / f"instances_{split}.json"
 
         images = sorted(img_dir.glob("*.png")) if img_dir.exists() else []
-        stats[split] = {"images": len(images), "yolo_boxes": 0, "coco_anns": 0}
+        stats[split] = {"images": len(images), "yolo_instances": 0, "coco_anns": 0}
 
         if coco_path.exists():
             coco = json.loads(coco_path.read_text(encoding="utf-8"))
@@ -43,23 +43,33 @@ def validate_dataset(dataset_dir: Path) -> int:
                     if not line.strip():
                         continue
                     parts = line.split()
-                    if len(parts) != 5:
-                        errors.append(f"[{split}] Malformed YOLO line in {lbl_path.name}: {line}")
+                    if len(parts) < 7 or (len(parts) - 1) % 2 != 0:
+                        errors.append(f"[{split}] Malformed YOLO segmentation line in {lbl_path.name}: {line}")
                         continue
-                    vals = [float(x) for x in parts[1:]]
-                    if any(v < 0.0 or v > 1.0 for v in vals) or vals[2] <= 0 or vals[3] <= 0:
-                        errors.append(f"[{split}] Out-of-bounds YOLO box in {lbl_path.name}: {line}")
-                    stats[split]["yolo_boxes"] += 1
+                    try:
+                        vals = [float(x) for x in parts[1:]]
+                    except ValueError:
+                        errors.append(f"[{split}] Non-numeric YOLO coordinates in {lbl_path.name}: {line}")
+                        continue
+                    if any(v < 0.0 or v > 1.0 for v in vals):
+                        errors.append(f"[{split}] Out-of-bounds YOLO polygon in {lbl_path.name}: {line}")
+                    stats[split]["yolo_instances"] += 1
 
-            if mask_dir.exists() and not mask_path.exists():
-                errors.append(f"[{split}] Missing instance mask PNG for {stem}")
-            elif mask_path.exists():
-                with Image.open(mask_path) as m_img:
-                    mask = np.asarray(m_img)
+            mask_npy = mask_dir / f"{stem}.npy"
+            if mask_dir.exists() and not mask_path.exists() and not mask_npy.exists():
+                errors.append(f"[{split}] Missing instance mask for {stem}")
+            elif mask_path.exists() or mask_npy.exists():
+                if mask_npy.exists():
+                    mask = np.load(mask_npy, allow_pickle=False)
+                else:
+                    with Image.open(mask_path) as m_img:
+                        mask = np.asarray(m_img)
                 with Image.open(img_path) as r_img:
                     img_hw = (r_img.height, r_img.width)
                 if mask.shape[:2] != img_hw:
                     errors.append(f"[{split}] Mask/image shape mismatch for {stem}")
+                if mask.dtype.kind not in "ui":
+                    errors.append(f"[{split}] Instance mask must use integer IDs for {stem}")
 
     print(json.dumps({"stats": stats, "errors": errors}, indent=2))
     return 1 if errors else 0

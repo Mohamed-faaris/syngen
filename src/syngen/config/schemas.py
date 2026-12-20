@@ -186,11 +186,8 @@ class EnvironmentMaterialsConfig(BaseModel):
 
 class EnvironmentPropConfig(BaseModel):
     name: str
-    kind: Literal[
-        "box", "shelf_bank", "server_rack", "conveyor", "pallet_stack",
-        "checkout", "workbench", "packing_table", "display_case",
-        "dining_table", "chair", "street_light", "vehicle", "clutter_pile",
-    ] = "box"
+    # String rather than a closed enum so external fixture plugins can add types.
+    kind: str = "box"
     center: Tuple[float, float, float]
     size: Tuple[float, float, float]
     color_rgb: Tuple[float, float, float]
@@ -212,18 +209,16 @@ class EnvironmentPropConfig(BaseModel):
     object_count: int = Field(78, ge=1, le=300)
     layer_count: int = Field(3, ge=1, le=6)
 
+    @validator("kind")
+    def _validate_kind(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Environment fixture kind must not be empty")
+        return value
+
 
 class EnvironmentRoomConfig(BaseModel):
-    layout: Literal[
-        "retail_aisle", "pharmacy", "convenience_store", "grocery_market",
-        "electronics_showroom", "cold_storage", "warehouse_distribution",
-        "hardware_store", "bookstore", "cosmetics_store", "auto_parts_workshop",
-        "supermarket_floor", "high_bay_warehouse", "ecommerce_fulfillment",
-        "receiving_loading_dock", "conveyor_sortation", "narrow_aisle_warehouse",
-        "pack_and_ship", "post_office_sorting", "data_center", "gas_station_shop",
-        "full_supermarket", "ecommerce_fulfillment", "road", "loading_dock",
-        "home_dining_table", "clutter_only",
-    ] = "retail_aisle"
+    # Layout IDs are descriptive/plugin-owned, not a closed list in the core schema.
+    layout: str = "retail_aisle"
     surface_type: Literal["shelf", "table", "ground"] = "shelf"
     surface_width_m: float = Field(1.2, gt=0.1)
     surface_depth_m: float = Field(0.45, gt=0.1)
@@ -249,6 +244,12 @@ class EnvironmentRoomConfig(BaseModel):
     ceiling_roughness: float = Field(0.88, ge=0.0, le=1.0)
     ceiling_enabled: bool = True
     props: List[EnvironmentPropConfig] = Field(default_factory=list)
+
+    @validator("layout")
+    def _validate_layout(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Environment layout must not be empty")
+        return value
 
 
 class LightingOverrideConfig(BaseModel):

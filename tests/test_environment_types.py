@@ -57,3 +57,31 @@ def test_clutter_only_environment_is_a_mixed_shape_pile_without_products_or_shel
     assert len(clutter) == 88
     assert shapes == {"box", "cylinder", "sphere"}
     assert sum(any(abs(v) > 0.1 for v in part["rotation_rad"]) for part in clutter) > 20
+
+
+def test_custom_environment_layout_and_fixture_plugin_are_extensible():
+    from syngen.config.schemas import EnvironmentPropConfig, EnvironmentRoomConfig
+    from syngen.environments.room_builder import register_environment_fixture
+
+    kind = "test_custom_fixture_for_general_domain"
+    register_environment_fixture(kind, lambda fixture: [{
+        "name": fixture["name"] + "_generated",
+        "center": list(fixture["center"]),
+        "size": list(fixture["size"]),
+        "color_rgb": list(fixture["color_rgb"]),
+        "roughness": 0.5,
+        "metallic": 0.0,
+        "shape": "box",
+        "rotation_rad": [0.0, 0.0, 0.0],
+    }])
+    room = EnvironmentRoomConfig(
+        layout="orbital_lab_custom",
+        props=[EnvironmentPropConfig(
+            name="custom_fixture", kind=kind,
+            center=(0.0, 0.0, 0.5), size=(1.0, 1.0, 1.0),
+            color_rgb=(0.2, 0.3, 0.4),
+        )],
+    )
+    room_data = room.model_dump() if hasattr(room, "model_dump") else room.dict()
+    parts = build_environment_geometry(room_data)
+    assert any(part["name"] == "custom_fixture_generated" for part in parts)

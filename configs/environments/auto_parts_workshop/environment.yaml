@@ -1,0 +1,192 @@
+description: Automotive parts workshop with service-bay door, concrete floor, tool
+  cabinets, safety bollards and overhead services.
+materials:
+  shelf_surface:
+    base_color_rgb: &id001
+    - 0.28
+    - 0.34
+    - 0.4
+    color_jitter: 0.03
+    roughness_range:
+    - 0.3
+    - 0.48
+    metallic_range:
+    - 0.45
+    - 0.78
+  back_panel:
+    base_color_rgb: *id001
+    color_jitter: 0.03
+    roughness_range:
+    - 0.5
+    - 0.8
+    metallic_range:
+    - 0.0
+    - 0.05
+  uprights:
+    base_color_rgb:
+    - 0.3096
+    - 0.3588
+    - 0.40800000000000003
+    color_jitter: 0.03
+    roughness_range:
+    - 0.3
+    - 0.55
+    metallic_range:
+    - 0.15
+    - 0.45
+  background_wall:
+    base_color_rgb:
+    - 0.31200000000000006
+    - 0.36600000000000005
+    - 0.42000000000000004
+    color_jitter: 0.06
+    roughness_range:
+    - 0.75
+    - 0.95
+    metallic_range:
+    - 0.0
+    - 0.0
+lighting_override:
+  color_temp_kelvin_range:
+  - 4300
+  - 6000
+  overhead_intensity_range:
+  - 0.85
+  - 1.35
+  under_shelf_strip_prob: 0.05
+clutter_multiplier: 1.15
+room:
+  layout: auto_parts_workshop
+  width_m: 11.0
+  depth_m: 10.0
+  height_m: 4.8
+  floor_color_rgb:
+  - 0.34
+  - 0.36
+  - 0.38
+  floor_roughness: 0.82
+  floor_pattern: safety_grid
+  floor_grid_spacing_m: 1.1
+  floor_grid_color_rgb:
+  - 0.96
+  - 0.6
+  - 0.04
+  wall_color_rgb:
+  - 0.49
+  - 0.52
+  - 0.54
+  back_wall_color_rgb:
+  - 0.25
+  - 0.3
+  - 0.33
+  wall_roughness: 0.88
+  ceiling_color_rgb:
+  - 0.3
+  - 0.34
+  - 0.37
+  props:
+  - name: auto_service_bay_door
+    center:
+    - 0
+    - -4.85
+    - 2.1
+    size:
+    - 3.8
+    - 0.16
+    - 4.2
+    color_rgb:
+    - 0.2
+    - 0.25
+    - 0.28
+    roughness: 0.58
+    metallic: 0.22
+  - name: auto_tool_cabinet_left
+    center:
+    - -3.65
+    - -2.2
+    - 1.0
+    size:
+    - 0.5
+    - 2.4
+    - 2.0
+    color_rgb:
+    - 0.72
+    - 0.12
+    - 0.07
+    roughness: 0.38
+    metallic: 0.3
+  - name: auto_tool_cabinet_right
+    center:
+    - 3.65
+    - -2.2
+    - 1.0
+    size:
+    - 0.5
+    - 2.4
+    - 2.0
+    color_rgb:
+    - 0.72
+    - 0.12
+    - 0.07
+    roughness: 0.38
+    metallic: 0.3
+  - name: auto_safety_bollard_left
+    center:
+    - -2.35
+    - 0.5
+    - 0.55
+    size:
+    - 0.15
+    - 0.15
+    - 1.1
+    color_rgb:
+    - 0.96
+    - 0.6
+    - 0.04
+    roughness: 0.4
+    metallic: 0.25
+  - name: auto_safety_bollard_right
+    center:
+    - 2.35
+    - 0.5
+    - 0.55
+    size:
+    - 0.15
+    - 0.15
+    - 1.1
+    color_rgb:
+    - 0.96
+    - 0.6
+    - 0.04
+    roughness: 0.4
+    metallic: 0.25
+  - name: auto_overhead_service_pipe
+    center:
+    - 0
+    - 0
+    - 4.35
+    size:
+    - 9.0
+    - 0.08
+    - 0.08
+    color_rgb:
+    - 0.5
+    - 0.57
+    - 0.6
+    roughness: 0.25
+    metallic: 0.75
+  - name: auto_wall_workbench
+    center:
+    - 0
+    - -3.75
+    - 0.55
+    size:
+    - 3.0
+    - 0.55
+    - 1.1
+    color_rgb:
+    - 0.36
+    - 0.39
+    - 0.4
+    roughness: 0.55
+    metallic: 0.2

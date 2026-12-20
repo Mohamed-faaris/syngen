@@ -1,0 +1,165 @@
+description: Grocery market interior with produce islands, tiled floor, support columns
+  and aisle signage.
+materials:
+  shelf_surface:
+    base_color_rgb:
+    - 0.95
+    - 0.95
+    - 0.94
+    color_jitter: 0.03
+    roughness_range:
+    - 0.45
+    - 0.72
+    metallic_range:
+    - 0.0
+    - 0.05
+  back_panel:
+    base_color_rgb:
+    - 0.92
+    - 0.93
+    - 0.94
+    color_jitter: 0.03
+    roughness_range:
+    - 0.5
+    - 0.8
+    metallic_range:
+    - 0.0
+    - 0.05
+  uprights:
+    base_color_rgb:
+    - 0.86
+    - 0.87
+    - 0.88
+    color_jitter: 0.03
+    roughness_range:
+    - 0.3
+    - 0.55
+    metallic_range:
+    - 0.15
+    - 0.45
+  background_wall:
+    base_color_rgb:
+    - 0.88
+    - 0.89
+    - 0.9
+    color_jitter: 0.06
+    roughness_range:
+    - 0.75
+    - 0.95
+    metallic_range:
+    - 0.0
+    - 0.0
+lighting_override:
+  color_temp_kelvin_range:
+  - 4000
+  - 5600
+  overhead_intensity_range:
+  - 0.9
+  - 1.45
+  under_shelf_strip_prob: 0.15
+clutter_multiplier: 1.3
+room:
+  layout: grocery_market
+  width_m: 9.0
+  depth_m: 9.0
+  height_m: 3.5
+  floor_color_rgb:
+  - 0.66
+  - 0.68
+  - 0.62
+  floor_roughness: 0.42
+  floor_pattern: tile_grid
+  floor_grid_spacing_m: 0.75
+  floor_grid_color_rgb:
+  - 0.55
+  - 0.58
+  - 0.53
+  wall_color_rgb:
+  - 0.83
+  - 0.86
+  - 0.78
+  back_wall_color_rgb:
+  - 0.76
+  - 0.82
+  - 0.7
+  wall_roughness: 0.86
+  ceiling_color_rgb:
+  - 0.91
+  - 0.93
+  - 0.88
+  props:
+  - name: grocery_produce_island_left
+    center:
+    - -2.65
+    - -1.1
+    - 0.42
+    size:
+    - 1.25
+    - 1.25
+    - 0.84
+    color_rgb:
+    - 0.28
+    - 0.42
+    - 0.19
+    roughness: 0.72
+    metallic: 0.0
+  - name: grocery_produce_island_right
+    center:
+    - 2.65
+    - -1.1
+    - 0.42
+    size:
+    - 1.25
+    - 1.25
+    - 0.84
+    color_rgb:
+    - 0.38
+    - 0.28
+    - 0.12
+    roughness: 0.72
+    metallic: 0.0
+  - name: grocery_support_column_left
+    center:
+    - -4.15
+    - -2.3
+    - 1.7
+    size:
+    - 0.32
+    - 0.32
+    - 3.4
+    color_rgb:
+    - 0.84
+    - 0.85
+    - 0.8
+    roughness: 0.6
+    metallic: 0.0
+  - name: grocery_support_column_right
+    center:
+    - 4.15
+    - -2.3
+    - 1.7
+    size:
+    - 0.32
+    - 0.32
+    - 3.4
+    color_rgb:
+    - 0.84
+    - 0.85
+    - 0.8
+    roughness: 0.6
+    metallic: 0.0
+  - name: grocery_aisle_sign
+    center:
+    - 0.0
+    - -3.7
+    - 2.65
+    size:
+    - 2.7
+    - 0.16
+    - 0.48
+    color_rgb:
+    - 0.12
+    - 0.36
+    - 0.18
+    roughness: 0.3
+    metallic: 0.0

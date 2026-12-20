@@ -1,50 +1,139 @@
-# Master SynGen Pipeline Configuration
-# All parameters are loaded from modular YAML files — zero hardcoded paths or magic numbers.
-
-project_name: "white_blue_box_shelf_v1"
-output_dir: "outputs/white_blue_box_shelf_v1"
-
-# Sub-config file paths (resolved relative to this master config file)
-runtime_config: "runtime.yaml"
-models_config: "models.yaml"
-randomization_config: "randomization.yaml"
-annotations_config: "annotations.yaml"
-
-# Weighted list of shelf environment presets to sample across renders
+project_name: white_blue_box_shelf_v1
+output_dir: outputs/white_blue_box_shelf_v1
+runtime_config: runtime.yaml
+models_config: models.yaml
+randomization_config: randomization.yaml
+annotations_config: annotations.yaml
 environments:
-  - environment: retail
-    shelf: gondola
-    preset: matte_white
-    weight: 1.0
-  - environment: retail
-    shelf: gondola
-    preset: warm_cluttered_aisle
-    weight: 1.0
-  - environment: retail
-    shelf: compact_pegboard
-    preset: cool_compact
-    weight: 1.0
-  - environment: retail
-    shelf: wire_rack
-    preset: open_chrome_wire
-    weight: 1.0
-  - environment: retail
-    shelf: wood_cabinet
-    preset: warm_oak
-    weight: 1.0
-  - environment: retail
-    shelf: glass_display
-    preset: cool_glass
-    weight: 1.0
-  - environment: retail
-    shelf: glossy_steel_rack
-    preset: brushed_steel
-    weight: 1.0
-  - environment: warehouse
-    shelf: industrial_pallet_rack
-    preset: heavy_duty_grey
-    weight: 1.0
-  - environment: warehouse
-    shelf: industrial_panel_rack
-    preset: graphite_safety_orange
-    weight: 1.0
+- environment: retail
+  shelf: gondola
+  preset: matte_white
+  weight: 1.0
+- environment: retail
+  shelf: gondola
+  preset: warm_cluttered_aisle
+  weight: 1.0
+- environment: retail
+  shelf: compact_pegboard
+  preset: cool_compact
+  weight: 1.0
+- environment: retail
+  shelf: wire_rack
+  preset: open_chrome_wire
+  weight: 1.0
+- environment: retail
+  shelf: wood_cabinet
+  preset: warm_oak
+  weight: 1.0
+- environment: retail
+  shelf: glass_display
+  preset: cool_glass
+  weight: 1.0
+- environment: retail
+  shelf: glossy_steel_rack
+  preset: brushed_steel
+  weight: 1.0
+- environment: warehouse
+  shelf: industrial_pallet_rack
+  preset: heavy_duty_grey
+  weight: 1.0
+- environment: warehouse
+  shelf: industrial_panel_rack
+  preset: graphite_safety_orange
+  weight: 1.0
+- environment: pharmacy
+  shelf: gondola
+  preset: matte_white
+  shelf_config: environments/retail/shelves/gondola/shelf.yaml
+  preset_config: environments/retail/shelves/gondola/presets/matte_white.yaml
+  weight: 1.0
+- environment: convenience_store
+  shelf: gondola
+  preset: matte_white
+  shelf_config: environments/retail/shelves/gondola/shelf.yaml
+  preset_config: environments/retail/shelves/gondola/presets/matte_white.yaml
+  weight: 1.0
+- environment: grocery_market
+  shelf: gondola
+  preset: matte_white
+  shelf_config: environments/retail/shelves/gondola/shelf.yaml
+  preset_config: environments/retail/shelves/gondola/presets/matte_white.yaml
+  weight: 1.0
+- environment: electronics_showroom
+  shelf: gondola
+  preset: matte_white
+  shelf_config: environments/retail/shelves/gondola/shelf.yaml
+  preset_config: environments/retail/shelves/gondola/presets/matte_white.yaml
+  weight: 1.0
+- environment: cold_storage
+  shelf: wire_rack
+  preset: open_chrome_wire
+  shelf_config: environments/retail/shelves/wire_rack/shelf.yaml
+  preset_config: environments/retail/shelves/wire_rack/presets/open_chrome_wire.yaml
+  weight: 1.0
+- environment: warehouse_distribution_center
+  shelf: industrial_pallet_rack
+  preset: heavy_duty_grey
+  shelf_config: environments/warehouse/shelves/industrial_pallet_rack/shelf.yaml
+  preset_config: environments/warehouse/shelves/industrial_pallet_rack/presets/heavy_duty_grey.yaml
+  weight: 1.0
+- environment: hardware_store
+  shelf: wire_rack
+  preset: open_chrome_wire
+  shelf_config: environments/retail/shelves/wire_rack/shelf.yaml
+  preset_config: environments/retail/shelves/wire_rack/presets/open_chrome_wire.yaml
+  weight: 1.0
+- environment: bookstore
+  shelf: wood_cabinet
+  preset: warm_oak
+  shelf_config: environments/retail/shelves/wood_cabinet/shelf.yaml
+  preset_config: environments/retail/shelves/wood_cabinet/presets/warm_oak.yaml
+  weight: 1.0
+- environment: cosmetics_store
+  shelf: glass_display
+  preset: cool_glass
+  shelf_config: environments/retail/shelves/glass_display/shelf.yaml
+  preset_config: environments/retail/shelves/glass_display/presets/cool_glass.yaml
+  weight: 1.0
+- environment: auto_parts_workshop
+  shelf: industrial_pallet_rack
+  preset: heavy_duty_grey
+  shelf_config: environments/warehouse/shelves/industrial_pallet_rack/shelf.yaml
+  preset_config: environments/warehouse/shelves/industrial_pallet_rack/presets/heavy_duty_grey.yaml
+  weight: 1.0
+- environment: full_supermarket
+  shelf: gondola
+  preset: matte_white
+  shelf_config: environments/retail/shelves/gondola/shelf.yaml
+  preset_config: environments/retail/shelves/gondola/presets/matte_white.yaml
+  weight: 1.0
+- environment: ecommerce_fulfillment
+  shelf: industrial_pallet_rack
+  preset: heavy_duty_grey
+  shelf_config: environments/warehouse/shelves/industrial_pallet_rack/shelf.yaml
+  preset_config: environments/warehouse/shelves/industrial_pallet_rack/presets/heavy_duty_grey.yaml
+  weight: 1.0
+- environment: road
+  shelf: industrial_pallet_rack
+  preset: heavy_duty_grey
+  shelf_config: environments/warehouse/shelves/industrial_pallet_rack/shelf.yaml
+  preset_config: environments/warehouse/shelves/industrial_pallet_rack/presets/heavy_duty_grey.yaml
+  weight: 1.0
+- environment: loading_dock
+  shelf: industrial_pallet_rack
+  preset: heavy_duty_grey
+  shelf_config: environments/warehouse/shelves/industrial_pallet_rack/shelf.yaml
+  preset_config: environments/warehouse/shelves/industrial_pallet_rack/presets/heavy_duty_grey.yaml
+  weight: 1.0
+- environment: home_dining_table
+  shelf: wood_cabinet
+  preset: warm_oak
+  shelf_config: environments/retail/shelves/wood_cabinet/shelf.yaml
+  preset_config: environments/retail/shelves/wood_cabinet/presets/warm_oak.yaml
+  weight: 1.0
+- environment: clutter_only
+  shelf: gondola
+  preset: matte_white
+  shelf_config: environments/retail/shelves/gondola/shelf.yaml
+  preset_config: environments/retail/shelves/gondola/presets/matte_white.yaml
+  weight: 1.0

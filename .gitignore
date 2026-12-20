@@ -9,4 +9,5 @@ venv/
 
 # Generated datasets
 outputs/
+runs/
 .DS_Store

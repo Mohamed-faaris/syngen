@@ -1,0 +1,147 @@
+description: Dense isolated clutter pile of mixed cuboids, cylinders and spheres with
+  varied object sizes, orientations and muted pastel colours. No shelf or operational
+  fixtures.
+materials:
+  shelf_surface:
+    base_color_rgb:
+    - 0.95
+    - 0.95
+    - 0.94
+    color_jitter: 0.03
+    roughness_range:
+    - 0.45
+    - 0.72
+    metallic_range:
+    - 0.0
+    - 0.05
+  back_panel:
+    base_color_rgb:
+    - 0.92
+    - 0.93
+    - 0.94
+    color_jitter: 0.03
+    roughness_range:
+    - 0.5
+    - 0.8
+    metallic_range:
+    - 0.0
+    - 0.05
+  uprights:
+    base_color_rgb:
+    - 0.86
+    - 0.87
+    - 0.88
+    color_jitter: 0.03
+    roughness_range:
+    - 0.3
+    - 0.55
+    metallic_range:
+    - 0.15
+    - 0.45
+  background_wall:
+    base_color_rgb:
+    - 0.88
+    - 0.89
+    - 0.9
+    color_jitter: 0.06
+    roughness_range:
+    - 0.75
+    - 0.95
+    metallic_range:
+    - 0.0
+    - 0.0
+lighting_override:
+  color_temp_kelvin_range:
+  - 4300
+  - 5600
+  overhead_intensity_range:
+  - 0.72
+  - 1.05
+  under_shelf_strip_prob: 0.0
+clutter_multiplier: 1.0
+room:
+  layout: clutter_only
+  surface_type: ground
+  surface_width_m: 7.1
+  surface_depth_m: 4.1
+  surface_top_z_m: 0.0
+  surface_clearance_m: 2.5
+  width_m: 8.0
+  depth_m: 5.4
+  height_m: 2.8
+  walls_enabled: false
+  ceiling_enabled: false
+  floor_color_rgb:
+  - 0.075
+  - 0.085
+  - 0.1
+  floor_roughness: 0.82
+  floor_pattern: solid
+  wall_color_rgb:
+  - 0.075
+  - 0.085
+  - 0.1
+  back_wall_color_rgb:
+  - 0.075
+  - 0.085
+  - 0.1
+  ceiling_color_rgb:
+  - 0.075
+  - 0.085
+  - 0.1
+  wall_roughness: 0.9
+  props:
+  - name: mixed_clutter_mound
+    kind: clutter_pile
+    center:
+    - 0.0
+    - 0.0
+    - 0.0
+    size:
+    - 6.9
+    - 3.9
+    - 2.0
+    color_rgb:
+    - 0.52
+    - 0.52
+    - 0.52
+    roughness: 0.62
+    metallic: 0.0
+    object_count: 88
+    layer_count: 3
+    item_colors_rgb:
+    - - 0.48
+      - 0.32
+      - 0.62
+    - - 0.38
+      - 0.58
+      - 0.42
+    - - 0.68
+      - 0.45
+      - 0.54
+    - - 0.62
+      - 0.69
+      - 0.28
+    - - 0.28
+      - 0.32
+      - 0.66
+    - - 0.72
+      - 0.54
+      - 0.4
+    - - 0.45
+      - 0.55
+      - 0.54
+    - - 0.78
+      - 0.78
+      - 0.73
+    - - 0.25
+      - 0.26
+      - 0.29
+    - - 0.56
+      - 0.42
+      - 0.72
+    - - 0.5
+      - 0.67
+      - 0.49
+  floor_width_m: 120.0
+  floor_depth_m: 120.0

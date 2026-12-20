@@ -184,6 +184,73 @@ class EnvironmentMaterialsConfig(BaseModel):
     background_wall: MaterialSpecConfig
 
 
+class EnvironmentPropConfig(BaseModel):
+    name: str
+    kind: Literal[
+        "box", "shelf_bank", "server_rack", "conveyor", "pallet_stack",
+        "checkout", "workbench", "packing_table", "display_case",
+        "dining_table", "chair", "street_light", "vehicle", "clutter_pile",
+    ] = "box"
+    center: Tuple[float, float, float]
+    size: Tuple[float, float, float]
+    color_rgb: Tuple[float, float, float]
+    roughness: float = Field(0.65, ge=0.0, le=1.0)
+    metallic: float = Field(0.0, ge=0.0, le=1.0)
+    tier_count: int = Field(5, ge=1, le=12)
+    back_panel: bool = False
+    front_beams: bool = True
+    frame_color_rgb: Optional[Tuple[float, float, float]] = None
+    deck_color_rgb: Optional[Tuple[float, float, float]] = None
+    back_color_rgb: Optional[Tuple[float, float, float]] = None
+    belt_color_rgb: Optional[Tuple[float, float, float]] = None
+    pallet_color_rgb: Optional[Tuple[float, float, float]] = None
+    cargo_color_rgb: Optional[Tuple[float, float, float]] = None
+    top_color_rgb: Optional[Tuple[float, float, float]] = None
+    glass_color_rgb: Optional[Tuple[float, float, float]] = None
+    display_items: bool = False
+    item_colors_rgb: Optional[List[Tuple[float, float, float]]] = None
+    object_count: int = Field(78, ge=1, le=300)
+    layer_count: int = Field(3, ge=1, le=6)
+
+
+class EnvironmentRoomConfig(BaseModel):
+    layout: Literal[
+        "retail_aisle", "pharmacy", "convenience_store", "grocery_market",
+        "electronics_showroom", "cold_storage", "warehouse_distribution",
+        "hardware_store", "bookstore", "cosmetics_store", "auto_parts_workshop",
+        "supermarket_floor", "high_bay_warehouse", "ecommerce_fulfillment",
+        "receiving_loading_dock", "conveyor_sortation", "narrow_aisle_warehouse",
+        "pack_and_ship", "post_office_sorting", "data_center", "gas_station_shop",
+        "full_supermarket", "ecommerce_fulfillment", "road", "loading_dock",
+        "home_dining_table", "clutter_only",
+    ] = "retail_aisle"
+    surface_type: Literal["shelf", "table", "ground"] = "shelf"
+    surface_width_m: float = Field(1.2, gt=0.1)
+    surface_depth_m: float = Field(0.45, gt=0.1)
+    surface_top_z_m: float = Field(0.0, ge=0.0)
+    surface_clearance_m: float = Field(2.0, gt=0.3)
+    walls_enabled: bool = True
+    reference_datasets: List[str] = Field(default_factory=list)
+    width_m: float = Field(8.0, gt=2.0)
+    depth_m: float = Field(8.0, gt=2.0)
+    height_m: float = Field(3.0, gt=2.0)
+    floor_width_m: Optional[float] = Field(None, gt=2.0)
+    floor_depth_m: Optional[float] = Field(None, gt=2.0)
+    floor_color_rgb: Tuple[float, float, float] = (0.76, 0.77, 0.79)
+    floor_roughness: float = Field(0.72, ge=0.0, le=1.0)
+    floor_metallic: float = Field(0.0, ge=0.0, le=1.0)
+    floor_pattern: Literal["solid", "tile_grid", "safety_grid"] = "solid"
+    floor_grid_spacing_m: float = Field(0.6, gt=0.1)
+    floor_grid_color_rgb: Tuple[float, float, float] = (0.62, 0.64, 0.66)
+    wall_color_rgb: Tuple[float, float, float] = (0.88, 0.89, 0.90)
+    back_wall_color_rgb: Tuple[float, float, float] = (0.90, 0.91, 0.92)
+    wall_roughness: float = Field(0.82, ge=0.0, le=1.0)
+    ceiling_color_rgb: Tuple[float, float, float] = (0.95, 0.95, 0.95)
+    ceiling_roughness: float = Field(0.88, ge=0.0, le=1.0)
+    ceiling_enabled: bool = True
+    props: List[EnvironmentPropConfig] = Field(default_factory=list)
+
+
 class LightingOverrideConfig(BaseModel):
     color_temp_kelvin_range: Optional[Tuple[float, float]] = None
     overhead_intensity_range: Optional[Tuple[float, float]] = None
@@ -192,7 +259,9 @@ class LightingOverrideConfig(BaseModel):
 
 class EnvironmentPresetConfig(BaseModel):
     name: str
+    environment_name: str = "default"
     description: str = ""
+    room: EnvironmentRoomConfig = Field(default_factory=EnvironmentRoomConfig)
     shelf: ShelfGeometryConfig
     materials: EnvironmentMaterialsConfig
     lighting_override: Optional[LightingOverrideConfig] = None

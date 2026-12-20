@@ -54,3 +54,92 @@ lighting_override:
   - 1.35
   under_shelf_strip_prob: 0.15
 clutter_multiplier: 1.25
+room:
+  layout: warehouse_distribution
+  width_m: 12.0
+  depth_m: 11.0
+  height_m: 5.5
+  floor_color_rgb:
+  - 0.36
+  - 0.38
+  - 0.39
+  floor_roughness: 0.88
+  floor_pattern: safety_grid
+  floor_grid_spacing_m: 1.0
+  floor_grid_color_rgb:
+  - 0.95
+  - 0.55
+  - 0.06
+  wall_color_rgb:
+  - 0.48
+  - 0.51
+  - 0.53
+  back_wall_color_rgb:
+  - 0.32
+  - 0.36
+  - 0.39
+  ceiling_color_rgb:
+  - 0.31
+  - 0.34
+  - 0.37
+  props:
+  - name: warehouse_existing_column_left
+    center:
+    - -5.1
+    - -1.0
+    - 2.75
+    size:
+    - 0.42
+    - 0.42
+    - 5.5
+    color_rgb:
+    - 0.33
+    - 0.37
+    - 0.4
+    roughness: 0.5
+    metallic: 0.35
+  - name: warehouse_existing_column_right
+    center:
+    - 5.1
+    - -1.0
+    - 2.75
+    size:
+    - 0.42
+    - 0.42
+    - 5.5
+    color_rgb:
+    - 0.33
+    - 0.37
+    - 0.4
+    roughness: 0.5
+    metallic: 0.35
+  - name: warehouse_existing_loading_door
+    center:
+    - 0
+    - -5.35
+    - 1.9
+    size:
+    - 3.3
+    - 0.16
+    - 3.8
+    color_rgb:
+    - 0.23
+    - 0.27
+    - 0.3
+    roughness: 0.6
+    metallic: 0.25
+  - name: warehouse_existing_roof_beam
+    center:
+    - 0
+    - -2.8
+    - 5.05
+    size:
+    - 11.0
+    - 0.18
+    - 0.24
+    color_rgb:
+    - 0.25
+    - 0.29
+    - 0.32
+    roughness: 0.55
+    metallic: 0.4

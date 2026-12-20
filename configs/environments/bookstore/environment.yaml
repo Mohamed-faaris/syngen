@@ -1,0 +1,160 @@
+description: Warm bookstore interior with timber floor, bookcase walls, reading counter
+  and display tables.
+materials:
+  shelf_surface:
+    base_color_rgb:
+    - 0.95
+    - 0.95
+    - 0.94
+    color_jitter: 0.03
+    roughness_range:
+    - 0.45
+    - 0.72
+    metallic_range:
+    - 0.0
+    - 0.05
+  back_panel:
+    base_color_rgb:
+    - 0.92
+    - 0.93
+    - 0.94
+    color_jitter: 0.03
+    roughness_range:
+    - 0.5
+    - 0.8
+    metallic_range:
+    - 0.0
+    - 0.05
+  uprights:
+    base_color_rgb:
+    - 0.86
+    - 0.87
+    - 0.88
+    color_jitter: 0.03
+    roughness_range:
+    - 0.3
+    - 0.55
+    metallic_range:
+    - 0.15
+    - 0.45
+  background_wall:
+    base_color_rgb:
+    - 0.88
+    - 0.89
+    - 0.9
+    color_jitter: 0.06
+    roughness_range:
+    - 0.75
+    - 0.95
+    metallic_range:
+    - 0.0
+    - 0.0
+lighting_override:
+  color_temp_kelvin_range:
+  - 2700
+  - 3900
+  overhead_intensity_range:
+  - 0.65
+  - 1.05
+  under_shelf_strip_prob: 0.55
+clutter_multiplier: 0.85
+room:
+  layout: bookstore
+  width_m: 8.5
+  depth_m: 9.0
+  height_m: 3.2
+  floor_color_rgb:
+  - 0.4
+  - 0.25
+  - 0.14
+  floor_roughness: 0.48
+  floor_pattern: solid
+  wall_color_rgb:
+  - 0.76
+  - 0.66
+  - 0.53
+  back_wall_color_rgb:
+  - 0.4
+  - 0.25
+  - 0.15
+  wall_roughness: 0.82
+  ceiling_color_rgb:
+  - 0.76
+  - 0.69
+  - 0.58
+  props:
+  - name: bookstore_back_bookcase
+    center:
+    - 0
+    - -4.32
+    - 1.35
+    size:
+    - 6.0
+    - 0.3
+    - 2.7
+    color_rgb:
+    - 0.28
+    - 0.16
+    - 0.09
+    roughness: 0.7
+    metallic: 0.0
+  - name: bookstore_left_bookcase
+    center:
+    - -4.12
+    - -1.3
+    - 1.3
+    size:
+    - 0.28
+    - 4.8
+    - 2.6
+    color_rgb:
+    - 0.31
+    - 0.19
+    - 0.1
+    roughness: 0.7
+    metallic: 0.0
+  - name: bookstore_checkout_counter
+    center:
+    - -2.7
+    - 1.4
+    - 0.52
+    size:
+    - 1.6
+    - 0.7
+    - 1.04
+    color_rgb:
+    - 0.34
+    - 0.2
+    - 0.11
+    roughness: 0.55
+    metallic: 0.0
+  - name: bookstore_display_table
+    center:
+    - 2.55
+    - -1.3
+    - 0.38
+    size:
+    - 1.45
+    - 1.0
+    - 0.76
+    color_rgb:
+    - 0.53
+    - 0.35
+    - 0.18
+    roughness: 0.48
+    metallic: 0.0
+  - name: bookstore_ceiling_wood_beam
+    center:
+    - 0
+    - 0
+    - 3.02
+    size:
+    - 7.6
+    - 0.12
+    - 0.14
+    color_rgb:
+    - 0.35
+    - 0.22
+    - 0.12
+    roughness: 0.7
+    metallic: 0.0

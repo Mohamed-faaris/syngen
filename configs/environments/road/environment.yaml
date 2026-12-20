@@ -1,0 +1,691 @@
+description: Outdoor two-lane urban service road with sidewalks, curb ramps, lane
+  markings, crossings, street lights, signs and parked delivery vehicles.
+materials:
+  shelf_surface:
+    base_color_rgb: &id001
+    - 0.28
+    - 0.34
+    - 0.4
+    color_jitter: 0.03
+    roughness_range:
+    - 0.3
+    - 0.48
+    metallic_range:
+    - 0.45
+    - 0.78
+  back_panel:
+    base_color_rgb: *id001
+    color_jitter: 0.03
+    roughness_range:
+    - 0.5
+    - 0.8
+    metallic_range:
+    - 0.0
+    - 0.05
+  uprights:
+    base_color_rgb:
+    - 0.3096
+    - 0.3588
+    - 0.40800000000000003
+    color_jitter: 0.03
+    roughness_range:
+    - 0.3
+    - 0.55
+    metallic_range:
+    - 0.15
+    - 0.45
+  background_wall:
+    base_color_rgb:
+    - 0.31200000000000006
+    - 0.36600000000000005
+    - 0.42000000000000004
+    color_jitter: 0.06
+    roughness_range:
+    - 0.75
+    - 0.95
+    metallic_range:
+    - 0.0
+    - 0.0
+lighting_override:
+  color_temp_kelvin_range:
+  - 5200
+  - 7200
+  overhead_intensity_range:
+  - 0.65
+  - 1.25
+  under_shelf_strip_prob: 0.0
+clutter_multiplier: 0.8
+room:
+  layout: road
+  surface_type: ground
+  surface_width_m: 14.0
+  surface_depth_m: 28.0
+  surface_top_z_m: 0.0
+  surface_clearance_m: 3.0
+  width_m: 44.0
+  depth_m: 48.0
+  height_m: 7.0
+  walls_enabled: false
+  ceiling_enabled: false
+  floor_color_rgb:
+  - 0.16
+  - 0.18
+  - 0.2
+  floor_roughness: 0.94
+  floor_pattern: solid
+  wall_color_rgb:
+  - 0.48
+  - 0.52
+  - 0.48
+  back_wall_color_rgb:
+  - 0.48
+  - 0.52
+  - 0.48
+  ceiling_color_rgb:
+  - 0.68
+  - 0.78
+  - 0.86
+  reference_datasets:
+  - Cityscapes urban street scenes
+  - SceneEdited urban street and HD-map dataset
+  props:
+  - name: road_asphalt_carriageway
+    kind: box
+    center:
+    - 0.0
+    - 0.0
+    - 0.008
+    size:
+    - 14.0
+    - 48.0
+    - 0.02
+    color_rgb:
+    - 0.13
+    - 0.15
+    - 0.17
+    roughness: 0.95
+    metallic: 0.0
+  - name: road_sidewalk_left
+    kind: box
+    center:
+    - -9.1
+    - 0
+    - 0.12
+    size:
+    - 5.8
+    - 34
+    - 0.24
+    color_rgb:
+    - 0.57
+    - 0.59
+    - 0.58
+    roughness: 0.86
+    metallic: 0.0
+  - name: road_sidewalk_right
+    kind: box
+    center:
+    - 9.1
+    - 0
+    - 0.12
+    size:
+    - 5.8
+    - 34
+    - 0.24
+    color_rgb:
+    - 0.57
+    - 0.59
+    - 0.58
+    roughness: 0.86
+    metallic: 0.0
+  - name: road_curb_left
+    kind: box
+    center:
+    - -6.1
+    - 0
+    - 0.14
+    size:
+    - 0.22
+    - 34
+    - 0.28
+    color_rgb:
+    - 0.7
+    - 0.7
+    - 0.67
+    roughness: 0.78
+    metallic: 0.0
+  - name: road_curb_right
+    kind: box
+    center:
+    - 6.1
+    - 0
+    - 0.14
+    size:
+    - 0.22
+    - 34
+    - 0.28
+    color_rgb:
+    - 0.7
+    - 0.7
+    - 0.67
+    roughness: 0.78
+    metallic: 0.0
+  - name: road_edge_line_left
+    kind: box
+    center:
+    - -5.15
+    - 0
+    - 0.012
+    size:
+    - 0.13
+    - 34
+    - 0.018
+    color_rgb:
+    - 0.92
+    - 0.92
+    - 0.86
+    roughness: 0.5
+    metallic: 0.0
+  - name: road_edge_line_right
+    kind: box
+    center:
+    - 5.15
+    - 0
+    - 0.012
+    size:
+    - 0.13
+    - 34
+    - 0.018
+    color_rgb:
+    - 0.92
+    - 0.92
+    - 0.86
+    roughness: 0.5
+    metallic: 0.0
+  - name: road_center_dash_0
+    kind: box
+    center:
+    - 0.0
+    - -14.0
+    - 0.014
+    size:
+    - 0.14
+    - 2.1
+    - 0.022
+    color_rgb:
+    - 0.94
+    - 0.94
+    - 0.88
+    roughness: 0.5
+    metallic: 0.0
+  - name: road_center_dash_1
+    kind: box
+    center:
+    - 0.0
+    - -10.0
+    - 0.014
+    size:
+    - 0.14
+    - 2.1
+    - 0.022
+    color_rgb:
+    - 0.94
+    - 0.94
+    - 0.88
+    roughness: 0.5
+    metallic: 0.0
+  - name: road_center_dash_2
+    kind: box
+    center:
+    - 0.0
+    - -6.0
+    - 0.014
+    size:
+    - 0.14
+    - 2.1
+    - 0.022
+    color_rgb:
+    - 0.94
+    - 0.94
+    - 0.88
+    roughness: 0.5
+    metallic: 0.0
+  - name: road_center_dash_3
+    kind: box
+    center:
+    - 0.0
+    - -2.0
+    - 0.014
+    size:
+    - 0.14
+    - 2.1
+    - 0.022
+    color_rgb:
+    - 0.94
+    - 0.94
+    - 0.88
+    roughness: 0.5
+    metallic: 0.0
+  - name: road_center_dash_4
+    kind: box
+    center:
+    - 0.0
+    - 2.0
+    - 0.014
+    size:
+    - 0.14
+    - 2.1
+    - 0.022
+    color_rgb:
+    - 0.94
+    - 0.94
+    - 0.88
+    roughness: 0.5
+    metallic: 0.0
+  - name: road_center_dash_5
+    kind: box
+    center:
+    - 0.0
+    - 6.0
+    - 0.014
+    size:
+    - 0.14
+    - 2.1
+    - 0.022
+    color_rgb:
+    - 0.94
+    - 0.94
+    - 0.88
+    roughness: 0.5
+    metallic: 0.0
+  - name: road_center_dash_6
+    kind: box
+    center:
+    - 0.0
+    - 10.0
+    - 0.014
+    size:
+    - 0.14
+    - 2.1
+    - 0.022
+    color_rgb:
+    - 0.94
+    - 0.94
+    - 0.88
+    roughness: 0.5
+    metallic: 0.0
+  - name: road_center_dash_7
+    kind: box
+    center:
+    - 0.0
+    - 14.0
+    - 0.014
+    size:
+    - 0.14
+    - 2.1
+    - 0.022
+    color_rgb:
+    - 0.94
+    - 0.94
+    - 0.88
+    roughness: 0.5
+    metallic: 0.0
+  - name: road_crosswalk_stripe_0
+    kind: box
+    center:
+    - -3.5
+    - 8.2
+    - 0.018
+    size:
+    - 0.38
+    - 3.0
+    - 0.025
+    color_rgb:
+    - 0.96
+    - 0.96
+    - 0.92
+    roughness: 0.52
+    metallic: 0.0
+  - name: road_crosswalk_stripe_1
+    kind: box
+    center:
+    - -2.8
+    - 8.2
+    - 0.018
+    size:
+    - 0.38
+    - 3.0
+    - 0.025
+    color_rgb:
+    - 0.96
+    - 0.96
+    - 0.92
+    roughness: 0.52
+    metallic: 0.0
+  - name: road_crosswalk_stripe_2
+    kind: box
+    center:
+    - -2.1
+    - 8.2
+    - 0.018
+    size:
+    - 0.38
+    - 3.0
+    - 0.025
+    color_rgb:
+    - 0.96
+    - 0.96
+    - 0.92
+    roughness: 0.52
+    metallic: 0.0
+  - name: road_crosswalk_stripe_3
+    kind: box
+    center:
+    - -1.4000000000000004
+    - 8.2
+    - 0.018
+    size:
+    - 0.38
+    - 3.0
+    - 0.025
+    color_rgb:
+    - 0.96
+    - 0.96
+    - 0.92
+    roughness: 0.52
+    metallic: 0.0
+  - name: road_crosswalk_stripe_4
+    kind: box
+    center:
+    - -0.7000000000000002
+    - 8.2
+    - 0.018
+    size:
+    - 0.38
+    - 3.0
+    - 0.025
+    color_rgb:
+    - 0.96
+    - 0.96
+    - 0.92
+    roughness: 0.52
+    metallic: 0.0
+  - name: road_crosswalk_stripe_5
+    kind: box
+    center:
+    - 0.0
+    - 8.2
+    - 0.018
+    size:
+    - 0.38
+    - 3.0
+    - 0.025
+    color_rgb:
+    - 0.96
+    - 0.96
+    - 0.92
+    roughness: 0.52
+    metallic: 0.0
+  - name: road_crosswalk_stripe_6
+    kind: box
+    center:
+    - 0.6999999999999993
+    - 8.2
+    - 0.018
+    size:
+    - 0.38
+    - 3.0
+    - 0.025
+    color_rgb:
+    - 0.96
+    - 0.96
+    - 0.92
+    roughness: 0.52
+    metallic: 0.0
+  - name: road_crosswalk_stripe_7
+    kind: box
+    center:
+    - 1.3999999999999995
+    - 8.2
+    - 0.018
+    size:
+    - 0.38
+    - 3.0
+    - 0.025
+    color_rgb:
+    - 0.96
+    - 0.96
+    - 0.92
+    roughness: 0.52
+    metallic: 0.0
+  - name: road_crosswalk_stripe_8
+    kind: box
+    center:
+    - 2.0999999999999996
+    - 8.2
+    - 0.018
+    size:
+    - 0.38
+    - 3.0
+    - 0.025
+    color_rgb:
+    - 0.96
+    - 0.96
+    - 0.92
+    roughness: 0.52
+    metallic: 0.0
+  - name: road_crosswalk_stripe_9
+    kind: box
+    center:
+    - 2.8
+    - 8.2
+    - 0.018
+    size:
+    - 0.38
+    - 3.0
+    - 0.025
+    color_rgb:
+    - 0.96
+    - 0.96
+    - 0.92
+    roughness: 0.52
+    metallic: 0.0
+  - name: road_crosswalk_stripe_10
+    kind: box
+    center:
+    - 3.5
+    - 8.2
+    - 0.018
+    size:
+    - 0.38
+    - 3.0
+    - 0.025
+    color_rgb:
+    - 0.96
+    - 0.96
+    - 0.92
+    roughness: 0.52
+    metallic: 0.0
+  - name: road_pedestrian_refuge
+    kind: box
+    center:
+    - 0.0
+    - 8.2
+    - 0.03
+    size:
+    - 1.0
+    - 3.8
+    - 0.05
+    color_rgb:
+    - 0.94
+    - 0.7
+    - 0.1
+    roughness: 0.6
+    metallic: 0.0
+  - name: road_streetlight_left
+    kind: street_light
+    center:
+    - -8.5
+    - -5.0
+    - 3.2
+    size:
+    - 1.0
+    - 0.2
+    - 6.4
+    color_rgb:
+    - 0.24
+    - 0.28
+    - 0.31
+    roughness: 0.42
+    metallic: 0.68
+  - name: road_streetlight_right
+    kind: street_light
+    center:
+    - 8.5
+    - 5.0
+    - 3.2
+    size:
+    - 1.0
+    - 0.2
+    - 6.4
+    color_rgb:
+    - 0.24
+    - 0.28
+    - 0.31
+    roughness: 0.42
+    metallic: 0.68
+  - name: road_delivery_van_left
+    kind: vehicle
+    center:
+    - -3.8
+    - -7.4
+    - 0.75
+    size:
+    - 4.4
+    - 1.9
+    - 1.5
+    color_rgb:
+    - 0.83
+    - 0.84
+    - 0.81
+    roughness: 0.48
+    metallic: 0.08
+    glass_color_rgb:
+    - 0.2
+    - 0.32
+    - 0.39
+  - name: road_parked_car_right
+    kind: vehicle
+    center:
+    - 3.8
+    - 12.0
+    - 0.65
+    size:
+    - 3.8
+    - 1.75
+    - 1.3
+    color_rgb:
+    - 0.15
+    - 0.29
+    - 0.55
+    roughness: 0.26
+    metallic: 0.2
+    glass_color_rgb:
+    - 0.16
+    - 0.28
+    - 0.34
+  - name: road_traffic_sign_pole
+    kind: box
+    center:
+    - 7.2
+    - -10.0
+    - 1.7
+    size:
+    - 0.09
+    - 0.09
+    - 3.4
+    color_rgb:
+    - 0.28
+    - 0.3
+    - 0.31
+    roughness: 0.45
+    metallic: 0.45
+  - name: road_traffic_sign_panel
+    kind: box
+    center:
+    - 7.2
+    - -10.0
+    - 3.05
+    size:
+    - 0.72
+    - 0.12
+    - 0.72
+    color_rgb:
+    - 0.85
+    - 0.88
+    - 0.84
+    roughness: 0.44
+    metallic: 0.08
+  - name: road_left_low_rise_block
+    kind: box
+    center:
+    - -17.0
+    - -5.0
+    - 3.8
+    size:
+    - 7.0
+    - 15.0
+    - 7.6
+    color_rgb:
+    - 0.62
+    - 0.58
+    - 0.5
+    roughness: 0.82
+    metallic: 0.0
+  - name: road_right_office_block
+    kind: box
+    center:
+    - 17.0
+    - 7.0
+    - 4.4
+    size:
+    - 7.0
+    - 16.0
+    - 8.8
+    color_rgb:
+    - 0.52
+    - 0.59
+    - 0.64
+    roughness: 0.82
+    metallic: 0.0
+  - name: road_left_shopfront
+    kind: box
+    center:
+    - -17.0
+    - 13.0
+    - 2.3
+    size:
+    - 7.0
+    - 8.0
+    - 4.6
+    color_rgb:
+    - 0.68
+    - 0.63
+    - 0.53
+    roughness: 0.82
+    metallic: 0.0
+  - name: road_right_shopfront
+    kind: box
+    center:
+    - 17.0
+    - -15.0
+    - 2.6
+    size:
+    - 7.0
+    - 8.0
+    - 5.2
+    color_rgb:
+    - 0.65
+    - 0.67
+    - 0.61
+    roughness: 0.82
+    metallic: 0.0

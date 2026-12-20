@@ -1,0 +1,157 @@
+description: Refrigerated cold-storage room with insulated panels, cold-room doors,
+  overhead pipework and washable epoxy flooring.
+materials:
+  shelf_surface:
+    base_color_rgb: &id001
+    - 0.28
+    - 0.34
+    - 0.4
+    color_jitter: 0.03
+    roughness_range:
+    - 0.3
+    - 0.48
+    metallic_range:
+    - 0.45
+    - 0.78
+  back_panel:
+    base_color_rgb: *id001
+    color_jitter: 0.03
+    roughness_range:
+    - 0.5
+    - 0.8
+    metallic_range:
+    - 0.0
+    - 0.05
+  uprights:
+    base_color_rgb:
+    - 0.3096
+    - 0.3588
+    - 0.40800000000000003
+    color_jitter: 0.03
+    roughness_range:
+    - 0.3
+    - 0.55
+    metallic_range:
+    - 0.15
+    - 0.45
+  background_wall:
+    base_color_rgb:
+    - 0.31200000000000006
+    - 0.36600000000000005
+    - 0.42000000000000004
+    color_jitter: 0.06
+    roughness_range:
+    - 0.75
+    - 0.95
+    metallic_range:
+    - 0.0
+    - 0.0
+lighting_override:
+  color_temp_kelvin_range:
+  - 5600
+  - 7000
+  overhead_intensity_range:
+  - 0.7
+  - 1.1
+  under_shelf_strip_prob: 0.05
+clutter_multiplier: 0.9
+room:
+  layout: cold_storage
+  width_m: 8.5
+  depth_m: 8.5
+  height_m: 3.4
+  floor_color_rgb:
+  - 0.66
+  - 0.75
+  - 0.79
+  floor_roughness: 0.24
+  floor_pattern: solid
+  wall_color_rgb:
+  - 0.78
+  - 0.86
+  - 0.89
+  back_wall_color_rgb:
+  - 0.7
+  - 0.81
+  - 0.85
+  wall_roughness: 0.48
+  ceiling_color_rgb:
+  - 0.81
+  - 0.88
+  - 0.9
+  props:
+  - name: cold_storage_insulated_panel_left
+    center:
+    - -4.05
+    - -1.0
+    - 1.7
+    size:
+    - 0.16
+    - 6.8
+    - 3.4
+    color_rgb:
+    - 0.73
+    - 0.82
+    - 0.86
+    roughness: 0.42
+    metallic: 0.0
+  - name: cold_storage_double_door
+    center:
+    - 0.0
+    - -3.7
+    - 1.25
+    size:
+    - 2.0
+    - 0.16
+    - 2.5
+    color_rgb:
+    - 0.44
+    - 0.6
+    - 0.66
+    roughness: 0.28
+    metallic: 0.18
+  - name: cold_storage_door_frame
+    center:
+    - 0.0
+    - -3.58
+    - 1.28
+    size:
+    - 2.25
+    - 0.08
+    - 2.65
+    color_rgb:
+    - 0.78
+    - 0.84
+    - 0.86
+    roughness: 0.32
+    metallic: 0.22
+  - name: cold_storage_overhead_pipe_left
+    center:
+    - -2.7
+    - 0.0
+    - 3.08
+    size:
+    - 0.08
+    - 6.0
+    - 0.08
+    color_rgb:
+    - 0.58
+    - 0.68
+    - 0.72
+    roughness: 0.22
+    metallic: 0.72
+  - name: cold_storage_overhead_pipe_right
+    center:
+    - 2.7
+    - 0.0
+    - 3.08
+    size:
+    - 0.08
+    - 6.0
+    - 0.08
+    color_rgb:
+    - 0.58
+    - 0.68
+    - 0.72
+    roughness: 0.22
+    metallic: 0.72

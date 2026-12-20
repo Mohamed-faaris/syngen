@@ -197,18 +197,49 @@ def import_model_object(spec, instance_cache=None):
     return mesh_objects
 
 
-def build_room(shelf):
+def create_environment_part(part):
+    shape = part.get("shape", "box")
+    center = tuple(part["center"])
+    size = tuple(float(v) for v in part["size"])
+    if shape == "cylinder":
+        bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=0.5, depth=1.0, location=center)
+        obj = bpy.context.object
+        obj.dimensions = size
+        bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+        obj.name = part.get("name", "environment_cylinder")
+        obj.data.materials.append(principled_material(
+            f"mat_{obj.name}", part["color_rgb"],
+            float(part.get("roughness", 0.65)), float(part.get("metallic", 0.0))))
+    elif shape == "sphere":
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=20, ring_count=12, radius=0.5, location=center)
+        obj = bpy.context.object
+        obj.dimensions = size
+        bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+        obj.name = part.get("name", "environment_sphere")
+        obj.data.materials.append(principled_material(
+            f"mat_{obj.name}", part["color_rgb"],
+            float(part.get("roughness", 0.65)), float(part.get("metallic", 0.0))))
+    else:
+        obj = create_box(
+            part.get("name", "environment_part"), center, size,
+            tuple(part["color_rgb"]), float(part.get("roughness", 0.65)),
+            float(part.get("metallic", 0.0)))
+    rotation = part.get("rotation_rad", (0.0, 0.0, 0.0))
+    obj.rotation_euler = tuple(float(v) for v in rotation)
+    return obj
+
+
+def build_room(shelf, environment=None):
     sw = float(shelf["shelf_width"])
     sd = float(shelf["shelf_depth"])
-    create_box("room_floor", (0, 1.5, -0.025), (8, 8, 0.05), (0.76, 0.77, 0.79), 0.65)
-    create_box("room_ceiling", (0, 1.5, 2.80), (8, 8, 0.05), (0.95, 0.95, 0.95), 0.85)
-    create_box("room_wall_left", (-2.8, 1.0, 1.4), (0.05, 8, 3), (0.88, 0.89, 0.90), 0.80)
-    create_box("room_wall_right", (2.8, 1.0, 1.4), (0.05, 8, 3), (0.88, 0.89, 0.90), 0.80)
-    create_box("room_wall_front", (0, 3.5, 1.4), (8, 0.05, 3), (0.90, 0.91, 0.92), 0.80)
+    room = environment or {}
+    for part in room.get("geometry_parts", []):
+        create_environment_part(part)
     tiers = shelf["tier_top_z"]
     base_z = min(tiers) - 0.04 if tiers else 0
-    if base_z > 0.02:
-        create_box("shelf_plinth", (0, 0, base_z * 0.5), (sw, sd, base_z), (0.84, 0.85, 0.87), 0.50, 0.10)
+    if (environment or {}).get("surface_type", "shelf") == "shelf" and base_z > 0.02:
+        create_box("shelf_plinth", (0, 0, base_z * 0.5),
+                   (sw, sd, base_z), (0.84, 0.85, 0.87), 0.50, 0.10)
 
 
 def setup_world(lighting):
@@ -456,7 +487,7 @@ def render_one(plan, manifest, output_dir):
     model_instance_hits = 0
     model_import_count = 0
     use_instancing = bool(manifest.get("use_instancing", True))
-    build_room(plan["shelf"])
+    build_room(plan["shelf"], plan.get("environment"))
     for part in plan["shelf"]["parts"]:
         create_box(
             part["name"],

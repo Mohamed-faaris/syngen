@@ -201,18 +201,49 @@ def import_model_object(spec, instance_cache=None):
     return mesh_objects
 
 
-def build_room(shelf):
+def create_environment_part(part):
+    shape = part.get("shape", "box")
+    center = tuple(part["center"])
+    size = tuple(float(v) for v in part["size"])
+    if shape == "cylinder":
+        bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=0.5, depth=1.0, location=center)
+        obj = bpy.context.object
+        obj.dimensions = size
+        bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+        obj.name = part.get("name", "environment_cylinder")
+        obj.data.materials.append(principled_material(
+            f"mat_{obj.name}", part["color_rgb"],
+            float(part.get("roughness", 0.65)), float(part.get("metallic", 0.0))))
+    elif shape == "sphere":
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=20, ring_count=12, radius=0.5, location=center)
+        obj = bpy.context.object
+        obj.dimensions = size
+        bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+        obj.name = part.get("name", "environment_sphere")
+        obj.data.materials.append(principled_material(
+            f"mat_{obj.name}", part["color_rgb"],
+            float(part.get("roughness", 0.65)), float(part.get("metallic", 0.0))))
+    else:
+        obj = create_box(
+            part.get("name", "environment_part"), center, size,
+            tuple(part["color_rgb"]), float(part.get("roughness", 0.65)),
+            float(part.get("metallic", 0.0)))
+    rotation = part.get("rotation_rad", (0.0, 0.0, 0.0))
+    obj.rotation_euler = tuple(float(v) for v in rotation)
+    return obj
+
+
+def build_room(shelf, environment=None):
     sw = float(shelf["shelf_width"])
     sd = float(shelf["shelf_depth"])
-    create_box("room_floor", (0, 1.5, -0.025), (8, 8, 0.05), (0.76, 0.77, 0.79), 0.65)
-    create_box("room_ceiling", (0, 1.5, 2.80), (8, 8, 0.05), (0.95, 0.95, 0.95), 0.85)
-    create_box("room_wall_left", (-2.8, 1.0, 1.4), (0.05, 8, 3), (0.88, 0.89, 0.90), 0.80)
-    create_box("room_wall_right", (2.8, 1.0, 1.4), (0.05, 8, 3), (0.88, 0.89, 0.90), 0.80)
-    create_box("room_wall_front", (0, 3.5, 1.4), (8, 0.05, 3), (0.90, 0.91, 0.92), 0.80)
+    room = environment or {}
+    for part in room.get("geometry_parts", []):
+        create_environment_part(part)
     tiers = shelf["tier_top_z"]
     base_z = min(tiers) - 0.04 if tiers else 0
-    if base_z > 0.02:
-        create_box("shelf_plinth", (0, 0, base_z * 0.5), (sw, sd, base_z), (0.84, 0.85, 0.87), 0.50, 0.10)
+    if (environment or {}).get("surface_type", "shelf") == "shelf" and base_z > 0.02:
+        create_box("shelf_plinth", (0, 0, base_z * 0.5),
+                   (sw, sd, base_z), (0.84, 0.85, 0.87), 0.50, 0.10)
 
 
 def setup_world(lighting):
@@ -226,7 +257,7 @@ def setup_world(lighting):
     background = nodes.new("ShaderNodeBackground")
     output = nodes.new("ShaderNodeOutputWorld")
     nodes["Background"].inputs["Color"].default_value = (*lighting["ambient_rgb"], 1.0)
-    background.inputs["Strength"].default_value = float(min(max(lighting["ambient_strength"], 0.06), 0.30))
+    background.inputs["Strength"].default_value = float(min(max(lighting["ambient_strength"], 0.32), 0.48))
     hdri_path = lighting.get("hdri_path")
     if hdri_path and Path(hdri_path).is_file():
         env = nodes.new("ShaderNodeTexEnvironment")
@@ -249,6 +280,104 @@ def setup_lighting(plan):
     rng = __import__("numpy").random.default_rng(int(plan.get("seed", 42)) + 313)
 
     setup_world(lighting)
+    if plan.get("environment", {}).get("layout") == "clutter_only":
+        world = bpy.context.scene.world
+        background = next((node for node in world.node_tree.nodes if node.type == "BACKGROUND"), None)
+        if background is not None:
+            # Remove the studio HDRI connection for a clean dark cyclorama-style backdrop.
+            for link in list(world.node_tree.links):
+                if link.to_node == background and link.to_socket == background.inputs["Color"]:
+                    world.node_tree.links.remove(link)
+            background.inputs["Color"].default_value = (0.022, 0.026, 0.034, 1.0)
+            background.inputs["Strength"].default_value = 0.65
+
+    # Environment-scale lighting. The legacy 22–62 W key/fill pair was designed
+    # for a 1 m shelf close-up and left room-sized scenes severely under-lit.
+    room = plan.get("environment", {})
+    layout = room.get("layout", "")
+    room_w = float(room.get("width_m", 8.0))
+    room_d = float(room.get("depth_m", 8.0))
+    room_h = float(room.get("height_m", 3.0))
+    base_rgb = lighting["ambient_rgb"]
+
+    if layout == "clutter_only":
+        energy = 190.0
+    if layout == "road":
+        world = bpy.context.scene.world
+        nodes = world.node_tree.nodes
+        background = next((node for node in nodes if node.type == "BACKGROUND"), None)
+        output = next((node for node in nodes if node.type == "OUTPUT_WORLD"), None)
+        if background is not None and output is not None:
+            try:
+                sky = nodes.new("ShaderNodeTexSky")
+                sky.sky_type = "NISHITA"
+                sky.sun_elevation = math.radians(35.0)
+                sky.sun_rotation = math.radians(225.0)
+                sky.air_density = 1.0
+                sky.dust_density = 0.7
+                world.node_tree.links.new(sky.outputs["Color"], background.inputs["Color"])
+                background.inputs["Strength"].default_value = 0.75
+            except Exception:
+                background.inputs["Color"].default_value = (0.42, 0.58, 0.76, 1.0)
+                background.inputs["Strength"].default_value = 0.65
+        sun_data = bpy.data.lights.new("SynGen_Outdoor_Sun", type="SUN")
+        sun_obj = bpy.data.objects.new("SynGen_Outdoor_Sun", sun_data)
+        bpy.context.scene.collection.objects.link(sun_obj)
+        sun_obj.location = (6.0, -8.0, 14.0)
+        sun_data.color = tuple(float(v) for v in base_rgb)
+        sun_data.energy = 2.2
+        sun_data.angle = math.radians(0.65)
+        sun_data.use_shadow = True
+        aim_light_at(sun_obj, (0.0, 0.0, 0.0))
+        return
+
+    # Two or three rows of broad ceiling panels, sized for the actual room.
+    nx = max(2, min(3, int(math.ceil(room_w / 9.0))))
+    ny = max(2, min(3, int(math.ceil(room_d / 9.0))))
+    xs = [0.0] if nx == 1 else [
+        -0.30 * room_w + i * (0.60 * room_w / (nx - 1)) for i in range(nx)
+    ]
+    ys = [0.0] if ny == 1 else [
+        -0.28 * room_d + i * (0.56 * room_d / (ny - 1)) for i in range(ny)
+    ]
+    room_area = room_w * room_d
+    if layout == "clutter_only":
+        energy = 155.0
+    elif room_h >= 7.0:
+        energy = 610.0
+    elif room_area < 100.0:
+        energy = 115.0
+    elif room_area < 500.0:
+        energy = 190.0
+    else:
+        energy = 255.0
+    panel_size = max(2.0, min(5.0, min(room_w / nx, room_d / ny) * 0.58))
+    for ix, x in enumerate(xs):
+        for iy, y in enumerate(ys):
+            data = bpy.data.lights.new(f"SynGen_Room_Panel_{ix}_{iy}", type="AREA")
+            obj = bpy.data.objects.new(data.name, data)
+            bpy.context.scene.collection.objects.link(obj)
+            obj.location = (x, y, room_h - 0.22)
+            data.color = tuple(float(v) for v in base_rgb)
+            data.energy = energy
+            data.shape = "RECTANGLE"
+            data.size = panel_size
+            data.size_y = panel_size * 0.55
+            data.use_shadow = (ix == 0 and iy == 0)
+            aim_light_at(obj, (x * 0.35, y * 0.35, 0.55))
+    # A soft frontal fill prevents the near side of deep rooms from falling black.
+    fill_data = bpy.data.lights.new("SynGen_Room_Front_Fill", type="AREA")
+    fill_obj = bpy.data.objects.new(fill_data.name, fill_data)
+    bpy.context.scene.collection.objects.link(fill_obj)
+    fill_obj.location = (0.0, room_d * 0.40, min(3.2, room_h * 0.58))
+    fill_data.color = tuple(float(v) for v in base_rgb)
+    fill_data.energy = energy * (0.34 if layout == "clutter_only" else 0.30)
+    fill_data.shape = "RECTANGLE"
+    fill_data.size = min(room_w * 0.55, 8.0)
+    fill_data.size_y = min(room_h * 0.65, 3.5)
+    fill_data.use_shadow = False
+    aim_light_at(fill_obj, (0.0, 0.0, 0.9))
+    return
 
     base_rgb = lighting["ambient_rgb"]
     overhead = next(
@@ -511,7 +640,7 @@ def render_one(plan, manifest, output_dir):
     model_instance_hits = 0
     model_import_count = 0
     use_instancing = bool(manifest.get("use_instancing", True))
-    build_room(plan["shelf"])
+    build_room(plan["shelf"], plan.get("environment"))
     for part in plan["shelf"]["parts"]:
         create_box(
             part["name"],
@@ -616,6 +745,8 @@ def render_one(plan, manifest, output_dir):
             pixels = np.asarray(aov_image.pixels[:], dtype=np.float32).reshape(
                 (scene.render.resolution_y, scene.render.resolution_x, 4)
             )
+            # EXR AOV is float; Object Index can be fractional at antialiased edges.
+            # Round to uint16 to match the RenderFrame mask contract.
             aov_mask = np.rint(pixels[::-1, :, 0]).clip(0, 65535).astype(np.uint16)
             np.save(output_dir / f"scene_{int(plan['frame_index']) + 1:02d}_eevee_aov_mask.npy", aov_mask)
         finally:

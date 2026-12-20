@@ -122,17 +122,26 @@ def load_pipeline_config(
             preset_name = entry["preset"]
             env_root = base_dir / "environments" / env_name
             env_data = _read_yaml(env_root / "environment.yaml")
-            shelf_data = _read_yaml(env_root / "shelves" / shelf_name / "shelf.yaml")
-            preset_data = _read_yaml(
-                env_root / "shelves" / shelf_name / "presets" / f"{preset_name}.yaml"
+            shelf_path = (
+                base_dir / entry["shelf_config"]
+                if entry.get("shelf_config")
+                else env_root / "shelves" / shelf_name / "shelf.yaml"
             )
+            preset_path = (
+                base_dir / entry["preset_config"]
+                if entry.get("preset_config")
+                else env_root / "shelves" / shelf_name / "presets" / f"{preset_name}.yaml"
+            )
+            shelf_data = _read_yaml(shelf_path.resolve())
+            preset_data_override = _read_yaml(preset_path.resolve())
             preset_data = _deep_merge(env_data, shelf_data)
-            preset_data = _deep_merge(preset_data, preset_data_override := _read_yaml(
-                env_root / "shelves" / shelf_name / "presets" / f"{preset_name}.yaml"
-            ))
-            # Stable display name while preserving the three-level identity.
+            preset_data = _deep_merge(preset_data, preset_data_override)
+            # Keep the environment independent while reusing a shared shelf/preset library.
             preset_data["name"] = preset_name
-            preset_data["description"] = preset_data_override.get("description", "")
+            preset_data["environment_name"] = env_name
+            preset_data["description"] = env_data.get(
+                "description", preset_data_override.get("description", "")
+            )
         env_entries.append({
             "environment_name": env_name,
             "shelf_name": shelf_name,

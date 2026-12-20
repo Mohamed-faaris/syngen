@@ -1,0 +1,177 @@
+description: Hardware and DIY store with tool wall, workbench, storage bays and marked
+  concrete floor.
+materials:
+  shelf_surface:
+    base_color_rgb: &id001
+    - 0.28
+    - 0.34
+    - 0.4
+    color_jitter: 0.03
+    roughness_range:
+    - 0.3
+    - 0.48
+    metallic_range:
+    - 0.45
+    - 0.78
+  back_panel:
+    base_color_rgb: *id001
+    color_jitter: 0.03
+    roughness_range:
+    - 0.5
+    - 0.8
+    metallic_range:
+    - 0.0
+    - 0.05
+  uprights:
+    base_color_rgb:
+    - 0.3096
+    - 0.3588
+    - 0.40800000000000003
+    color_jitter: 0.03
+    roughness_range:
+    - 0.3
+    - 0.55
+    metallic_range:
+    - 0.15
+    - 0.45
+  background_wall:
+    base_color_rgb:
+    - 0.31200000000000006
+    - 0.36600000000000005
+    - 0.42000000000000004
+    color_jitter: 0.06
+    roughness_range:
+    - 0.75
+    - 0.95
+    metallic_range:
+    - 0.0
+    - 0.0
+lighting_override:
+  color_temp_kelvin_range:
+  - 4200
+  - 5600
+  overhead_intensity_range:
+  - 0.85
+  - 1.35
+  under_shelf_strip_prob: 0.1
+clutter_multiplier: 1.25
+room:
+  layout: hardware_store
+  width_m: 10.0
+  depth_m: 9.5
+  height_m: 4.1
+  floor_color_rgb:
+  - 0.43
+  - 0.44
+  - 0.43
+  floor_roughness: 0.82
+  floor_pattern: safety_grid
+  floor_grid_spacing_m: 1.0
+  floor_grid_color_rgb:
+  - 0.96
+  - 0.62
+  - 0.06
+  wall_color_rgb:
+  - 0.58
+  - 0.61
+  - 0.62
+  back_wall_color_rgb:
+  - 0.37
+  - 0.41
+  - 0.43
+  wall_roughness: 0.86
+  ceiling_color_rgb:
+  - 0.39
+  - 0.42
+  - 0.44
+  props:
+  - name: hardware_tool_wall_panel
+    center:
+    - 0
+    - -4.55
+    - 1.65
+    size:
+    - 5.6
+    - 0.16
+    - 2.8
+    color_rgb:
+    - 0.18
+    - 0.23
+    - 0.26
+    roughness: 0.56
+    metallic: 0.18
+  - name: hardware_workbench_left
+    center:
+    - -3.1
+    - 1.25
+    - 0.48
+    size:
+    - 1.65
+    - 0.72
+    - 0.96
+    color_rgb:
+    - 0.34
+    - 0.38
+    - 0.4
+    roughness: 0.55
+    metallic: 0.25
+  - name: hardware_storage_cabinet_right
+    center:
+    - 3.7
+    - -1.4
+    - 1.25
+    size:
+    - 0.52
+    - 2.5
+    - 2.5
+    color_rgb:
+    - 0.2
+    - 0.27
+    - 0.3
+    roughness: 0.42
+    metallic: 0.25
+  - name: hardware_safety_post_left
+    center:
+    - -4.45
+    - -0.3
+    - 0.8
+    size:
+    - 0.14
+    - 0.14
+    - 1.6
+    color_rgb:
+    - 0.95
+    - 0.55
+    - 0.05
+    roughness: 0.45
+    metallic: 0.3
+  - name: hardware_safety_post_right
+    center:
+    - 4.45
+    - -0.3
+    - 0.8
+    size:
+    - 0.14
+    - 0.14
+    - 1.6
+    color_rgb:
+    - 0.95
+    - 0.55
+    - 0.05
+    roughness: 0.45
+    metallic: 0.3
+  - name: hardware_ceiling_beam
+    center:
+    - 0
+    - -1.0
+    - 3.85
+    size:
+    - 9.0
+    - 0.18
+    - 0.22
+    color_rgb:
+    - 0.25
+    - 0.29
+    - 0.31
+    roughness: 0.58
+    metallic: 0.4

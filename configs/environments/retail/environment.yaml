@@ -57,3 +57,62 @@ lighting_override:
   - 1.5
   under_shelf_strip_prob: 0.55
 clutter_multiplier: 1.0
+room:
+  layout: retail_aisle
+  width_m: 8.0
+  depth_m: 8.0
+  height_m: 3.1
+  floor_color_rgb:
+  - 0.78
+  - 0.78
+  - 0.76
+  floor_roughness: 0.58
+  floor_pattern: tile_grid
+  floor_grid_spacing_m: 0.75
+  floor_grid_color_rgb:
+  - 0.68
+  - 0.68
+  - 0.66
+  wall_color_rgb:
+  - 0.88
+  - 0.89
+  - 0.87
+  back_wall_color_rgb:
+  - 0.91
+  - 0.92
+  - 0.9
+  ceiling_color_rgb:
+  - 0.94
+  - 0.94
+  - 0.92
+  props:
+  - name: retail_endcap_left
+    center:
+    - -3.45
+    - -1.7
+    - 1.1
+    size:
+    - 0.38
+    - 1.8
+    - 2.2
+    color_rgb:
+    - 0.83
+    - 0.85
+    - 0.84
+    roughness: 0.55
+    metallic: 0.08
+  - name: retail_endcap_right
+    center:
+    - 3.45
+    - -1.7
+    - 1.1
+    size:
+    - 0.38
+    - 1.8
+    - 2.2
+    color_rgb:
+    - 0.83
+    - 0.85
+    - 0.84
+    roughness: 0.55
+    metallic: 0.08

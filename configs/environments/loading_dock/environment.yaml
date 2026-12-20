@@ -1,0 +1,535 @@
+description: Warehouse loading dock with multiple dock doors, shelters, levelers,
+  bumpers, staging lanes, pallets, pallet jacks and a forklift.
+materials:
+  shelf_surface:
+    base_color_rgb: &id001
+    - 0.28
+    - 0.34
+    - 0.4
+    color_jitter: 0.03
+    roughness_range:
+    - 0.3
+    - 0.48
+    metallic_range:
+    - 0.45
+    - 0.78
+  back_panel:
+    base_color_rgb: *id001
+    color_jitter: 0.03
+    roughness_range:
+    - 0.5
+    - 0.8
+    metallic_range:
+    - 0.0
+    - 0.05
+  uprights:
+    base_color_rgb:
+    - 0.3096
+    - 0.3588
+    - 0.40800000000000003
+    color_jitter: 0.03
+    roughness_range:
+    - 0.3
+    - 0.55
+    metallic_range:
+    - 0.15
+    - 0.45
+  background_wall:
+    base_color_rgb:
+    - 0.31200000000000006
+    - 0.36600000000000005
+    - 0.42000000000000004
+    color_jitter: 0.06
+    roughness_range:
+    - 0.75
+    - 0.95
+    metallic_range:
+    - 0.0
+    - 0.0
+lighting_override:
+  color_temp_kelvin_range:
+  - 4300
+  - 5900
+  overhead_intensity_range:
+  - 0.78
+  - 1.35
+  under_shelf_strip_prob: 0.02
+clutter_multiplier: 1.3
+room:
+  layout: loading_dock
+  surface_type: ground
+  surface_width_m: 18.0
+  surface_depth_m: 13.0
+  surface_top_z_m: 0.0
+  surface_clearance_m: 3.5
+  width_m: 26.0
+  depth_m: 19.0
+  height_m: 8.0
+  floor_color_rgb:
+  - 0.4
+  - 0.42
+  - 0.43
+  floor_roughness: 0.87
+  floor_pattern: safety_grid
+  floor_grid_spacing_m: 1.2
+  floor_grid_color_rgb:
+  - 0.96
+  - 0.59
+  - 0.04
+  wall_color_rgb:
+  - 0.52
+  - 0.56
+  - 0.58
+  back_wall_color_rgb:
+  - 0.31
+  - 0.35
+  - 0.38
+  ceiling_color_rgb:
+  - 0.33
+  - 0.37
+  - 0.4
+  wall_roughness: 0.88
+  reference_datasets:
+  - 'Staer Warehouses v0.1: Loading dock and receiving scenes'
+  - Vinish.Dev Warehouse Loading Dock GLB reference
+  props:
+  - name: dock_door_1
+    kind: box
+    center:
+    - -8.0
+    - -9.32
+    - 3.25
+    size:
+    - 3.6
+    - 0.18
+    - 6.5
+    color_rgb:
+    - 0.27
+    - 0.31
+    - 0.34
+    roughness: 0.48
+    metallic: 0.25
+  - name: dock_door_2
+    kind: box
+    center:
+    - 0.0
+    - -9.32
+    - 3.25
+    size:
+    - 3.6
+    - 0.18
+    - 6.5
+    color_rgb:
+    - 0.27
+    - 0.31
+    - 0.34
+    roughness: 0.48
+    metallic: 0.25
+  - name: dock_door_3
+    kind: box
+    center:
+    - 8.0
+    - -9.32
+    - 3.25
+    size:
+    - 3.6
+    - 0.18
+    - 6.5
+    color_rgb:
+    - 0.27
+    - 0.31
+    - 0.34
+    roughness: 0.48
+    metallic: 0.25
+  - name: dock_shelter_1
+    kind: box
+    center:
+    - -8.0
+    - -9.14
+    - 3.1
+    size:
+    - 4.2
+    - 0.34
+    - 6.2
+    color_rgb:
+    - 0.08
+    - 0.1
+    - 0.12
+    roughness: 0.64
+    metallic: 0.05
+  - name: dock_shelter_2
+    kind: box
+    center:
+    - 0.0
+    - -9.14
+    - 3.1
+    size:
+    - 4.2
+    - 0.34
+    - 6.2
+    color_rgb:
+    - 0.08
+    - 0.1
+    - 0.12
+    roughness: 0.64
+    metallic: 0.05
+  - name: dock_shelter_3
+    kind: box
+    center:
+    - 8.0
+    - -9.14
+    - 3.1
+    size:
+    - 4.2
+    - 0.34
+    - 6.2
+    color_rgb:
+    - 0.08
+    - 0.1
+    - 0.12
+    roughness: 0.64
+    metallic: 0.05
+  - name: dock_leveler_1
+    kind: box
+    center:
+    - -8.0
+    - -8.3
+    - 0.2
+    size:
+    - 3.2
+    - 1.65
+    - 0.36
+    color_rgb:
+    - 0.44
+    - 0.48
+    - 0.5
+    roughness: 0.42
+    metallic: 0.62
+  - name: dock_leveler_2
+    kind: box
+    center:
+    - 0.0
+    - -8.3
+    - 0.2
+    size:
+    - 3.2
+    - 1.65
+    - 0.36
+    color_rgb:
+    - 0.44
+    - 0.48
+    - 0.5
+    roughness: 0.42
+    metallic: 0.62
+  - name: dock_leveler_3
+    kind: box
+    center:
+    - 8.0
+    - -8.3
+    - 0.2
+    size:
+    - 3.2
+    - 1.65
+    - 0.36
+    color_rgb:
+    - 0.44
+    - 0.48
+    - 0.5
+    roughness: 0.42
+    metallic: 0.62
+  - name: dock_bumper_1_-1.75
+    kind: box
+    center:
+    - -9.75
+    - -9.04
+    - 0.62
+    size:
+    - 0.22
+    - 0.22
+    - 1.1
+    color_rgb:
+    - 0.08
+    - 0.09
+    - 0.1
+    roughness: 0.86
+    metallic: 0.0
+  - name: dock_bumper_1_1.75
+    kind: box
+    center:
+    - -6.25
+    - -9.04
+    - 0.62
+    size:
+    - 0.22
+    - 0.22
+    - 1.1
+    color_rgb:
+    - 0.08
+    - 0.09
+    - 0.1
+    roughness: 0.86
+    metallic: 0.0
+  - name: dock_bumper_2_-1.75
+    kind: box
+    center:
+    - -1.75
+    - -9.04
+    - 0.62
+    size:
+    - 0.22
+    - 0.22
+    - 1.1
+    color_rgb:
+    - 0.08
+    - 0.09
+    - 0.1
+    roughness: 0.86
+    metallic: 0.0
+  - name: dock_bumper_2_1.75
+    kind: box
+    center:
+    - 1.75
+    - -9.04
+    - 0.62
+    size:
+    - 0.22
+    - 0.22
+    - 1.1
+    color_rgb:
+    - 0.08
+    - 0.09
+    - 0.1
+    roughness: 0.86
+    metallic: 0.0
+  - name: dock_bumper_3_-1.75
+    kind: box
+    center:
+    - 6.25
+    - -9.04
+    - 0.62
+    size:
+    - 0.22
+    - 0.22
+    - 1.1
+    color_rgb:
+    - 0.08
+    - 0.09
+    - 0.1
+    roughness: 0.86
+    metallic: 0.0
+  - name: dock_bumper_3_1.75
+    kind: box
+    center:
+    - 9.75
+    - -9.04
+    - 0.62
+    size:
+    - 0.22
+    - 0.22
+    - 1.1
+    color_rgb:
+    - 0.08
+    - 0.09
+    - 0.1
+    roughness: 0.86
+    metallic: 0.0
+  - name: dock_awning
+    kind: box
+    center:
+    - 0.0
+    - -8.8
+    - 6.8
+    size:
+    - 25.0
+    - 1.1
+    - 0.35
+    color_rgb:
+    - 0.92
+    - 0.42
+    - 0.08
+    roughness: 0.48
+    metallic: 0.22
+  - name: dock_staging_pallet_left
+    kind: pallet_stack
+    center:
+    - -9.5
+    - -3.5
+    - 0.82
+    size:
+    - 2.0
+    - 1.6
+    - 1.65
+    color_rgb:
+    - 0.6
+    - 0.42
+    - 0.25
+    roughness: 0.8
+    metallic: 0.0
+    pallet_color_rgb:
+    - 0.42
+    - 0.28
+    - 0.14
+    cargo_color_rgb:
+    - 0.62
+    - 0.43
+    - 0.27
+  - name: dock_staging_pallet_mid
+    kind: pallet_stack
+    center:
+    - 0.0
+    - -3.2
+    - 0.82
+    size:
+    - 2.0
+    - 1.6
+    - 1.65
+    color_rgb:
+    - 0.6
+    - 0.42
+    - 0.25
+    roughness: 0.8
+    metallic: 0.0
+    pallet_color_rgb:
+    - 0.42
+    - 0.28
+    - 0.14
+    cargo_color_rgb:
+    - 0.62
+    - 0.43
+    - 0.27
+  - name: dock_staging_pallet_right
+    kind: pallet_stack
+    center:
+    - 9.5
+    - -3.5
+    - 0.82
+    size:
+    - 2.0
+    - 1.6
+    - 1.65
+    color_rgb:
+    - 0.6
+    - 0.42
+    - 0.25
+    roughness: 0.8
+    metallic: 0.0
+    pallet_color_rgb:
+    - 0.42
+    - 0.28
+    - 0.14
+    cargo_color_rgb:
+    - 0.62
+    - 0.43
+    - 0.27
+  - name: dock_forklift_body
+    kind: box
+    center:
+    - 4.8
+    - 5.0
+    - 0.62
+    size:
+    - 2.1
+    - 1.25
+    - 1.0
+    color_rgb:
+    - 0.92
+    - 0.58
+    - 0.06
+    roughness: 0.4
+    metallic: 0.25
+  - name: dock_forklift_mast
+    kind: box
+    center:
+    - 3.95
+    - 5.0
+    - 1.45
+    size:
+    - 0.12
+    - 1.0
+    - 2.1
+    color_rgb:
+    - 0.25
+    - 0.28
+    - 0.3
+    roughness: 0.36
+    metallic: 0.72
+  - name: dock_forklift_fork_left
+    kind: box
+    center:
+    - 3.5
+    - 4.65
+    - 0.12
+    size:
+    - 1.1
+    - 0.1
+    - 0.08
+    color_rgb:
+    - 0.36
+    - 0.39
+    - 0.41
+    roughness: 0.3
+    metallic: 0.72
+  - name: dock_forklift_fork_right
+    kind: box
+    center:
+    - 3.5
+    - 5.3
+    - 0.12
+    size:
+    - 1.1
+    - 0.1
+    - 0.08
+    color_rgb:
+    - 0.36
+    - 0.39
+    - 0.41
+    roughness: 0.3
+    metallic: 0.72
+  - name: dock_pallet_jack
+    kind: box
+    center:
+    - -4.6
+    - 5.2
+    - 0.16
+    size:
+    - 1.35
+    - 0.48
+    - 0.3
+    color_rgb:
+    - 0.85
+    - 0.16
+    - 0.08
+    roughness: 0.48
+    metallic: 0.22
+  - name: dock_safety_post_left
+    kind: box
+    center:
+    - -12.0
+    - -6.5
+    - 0.7
+    size:
+    - 0.18
+    - 0.18
+    - 1.4
+    color_rgb:
+    - 0.96
+    - 0.58
+    - 0.03
+    roughness: 0.45
+    metallic: 0.25
+  - name: dock_safety_post_right
+    kind: box
+    center:
+    - 12.0
+    - -6.5
+    - 0.7
+    size:
+    - 0.18
+    - 0.18
+    - 1.4
+    color_rgb:
+    - 0.96
+    - 0.58
+    - 0.03
+    roughness: 0.45
+    metallic: 0.25

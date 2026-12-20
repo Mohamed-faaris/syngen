@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 
@@ -12,6 +12,7 @@ from syngen.assets.gltf_loader import LoadedMesh
 from syngen.config.schemas import EnvironmentPresetConfig, PipelineConfig
 from syngen.environments.lighting import SceneLighting, sample_scene_lighting
 from syngen.environments.shelf_builder import ShelfSceneGeometry, build_shelf_geometry
+from syngen.environments.room_builder import build_environment_geometry
 
 
 @dataclass
@@ -54,6 +55,7 @@ class ScenePlan:
     lighting: SceneLighting
     objects: List[PlacedObject] = field(default_factory=list)
     camera: Optional[CameraPose] = None
+    environment: Dict[str, Any] = field(default_factory=dict)
 
 
 # 3D occupied box record: (cx, cy, z_min, z_max, width_x, depth_y)
@@ -129,7 +131,24 @@ def plan_scene(
 ) -> ScenePlan:
     """Create a complete, deterministic, 3D collision-free ScenePlan for one rendered frame."""
     rng = np.random.default_rng(seed)
-    shelf = build_shelf_geometry(env_preset, rng)
+    room_config = (
+        env_preset.room.model_dump()
+        if hasattr(env_preset.room, "model_dump")
+        else env_preset.room.dict()
+    )
+    surface_type = room_config.get("surface_type", "shelf")
+    if surface_type == "shelf":
+        shelf = build_shelf_geometry(env_preset, rng)
+    else:
+        from syngen.environments.shelf_builder import ShelfSceneGeometry
+        shelf = ShelfSceneGeometry(
+            preset_name=env_preset.name,
+            parts=[],
+            tier_top_z=[float(room_config.get("surface_top_z_m", 0.0))],
+            shelf_width=float(room_config.get("surface_width_m", 1.2)),
+            shelf_depth=float(room_config.get("surface_depth_m", 0.45)),
+            tier_spacing=float(room_config.get("surface_clearance_m", 2.0)),
+        )
     lighting = sample_scene_lighting(env_preset, cfg.randomization.lighting, shelf.tier_top_z, rng)
 
     p_cfg = cfg.randomization.placement
@@ -404,13 +423,16 @@ def plan_scene(
         roll_deg=float(rng.uniform(*cam_cfg.roll_deg_range)),
     )
 
+    room_config["geometry_parts"] = build_environment_geometry(room_config)
+
     return ScenePlan(
         frame_index=frame_index,
         split=split,
         seed=seed,
-        environment_name=env_preset.name,
+        environment_name=env_preset.environment_name,
         shelf=shelf,
         lighting=lighting,
         objects=objects,
         camera=camera,
+        environment=room_config,
     )

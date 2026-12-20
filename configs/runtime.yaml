@@ -56,6 +56,8 @@ mitsuba:
 
 # Blender Eevee RGB backend. ModernGL on the Orin GPU generates integer
 # instance masks using the same ScenePlan and calibrated camera.
+# Optional experimental mask_backend: "eevee_aov" (slower; boundary/ID fidelity
+# is lower on Blender 3.0.1). Keep "moderngl" for production-quality masks.
 eevee:
   blender_executable: "blender"
   mask_backend: "moderngl"

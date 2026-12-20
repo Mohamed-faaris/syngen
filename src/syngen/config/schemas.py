@@ -49,7 +49,7 @@ class MitsubaBackendConfig(BaseModel):
 
 class EeveeBackendConfig(BaseModel):
     blender_executable: str = "blender"
-    mask_backend: Literal["moderngl", "software"] = "moderngl"
+    mask_backend: Literal["moderngl", "software", "eevee_aov"] = "moderngl"
     mask_require_hardware: bool = True
     taa_render_samples: int = Field(64, ge=1, le=4096)
     ambient_occlusion: bool = True

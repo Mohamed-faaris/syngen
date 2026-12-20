@@ -1,4 +1,4 @@
-"""Eevee RGB backend with GPU-generated integer instance masks."""
+"""Eevee RGB backend with selectable ModernGL, software, or experimental AOV masks."""
 
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ from syngen.placement.layout import ScenePlan
 
 
 class EeveeBackend(RenderBackend):
-    """Render RGB with Eevee and instance IDs with a dedicated ModernGL depth pass."""
+    """Render RGB with Eevee and instance IDs using the configured mask backend."""
 
     def render_batch(self, plans: Iterable[ScenePlan]) -> Iterator[RenderFrame]:
         plan_list: List[ScenePlan] = list(plans)
@@ -73,6 +73,7 @@ class EeveeBackend(RenderBackend):
             manifest = {
                 "engine": "BLENDER_EEVEE",
                 "qa_reference_masks": False,
+                "mask_backend": cfg.mask_backend,
                 "output_dir": str(output),
                 "resolution": {"width": width, "height": height},
                 "eevee_samples": cfg.taa_render_samples,
@@ -106,7 +107,7 @@ class EeveeBackend(RenderBackend):
                     backend=self.cfg.runtime.moderngl.backend,
                     require_hardware=cfg.mask_require_hardware,
                 )
-            rasterizer = _SoftwareRasterizer() if mask_renderer is None else None
+            rasterizer = _SoftwareRasterizer() if cfg.mask_backend == "software" else None
             try:
                 for plan in plan_list:
                     frame_no = int(plan.frame_index) + 1
@@ -120,6 +121,16 @@ class EeveeBackend(RenderBackend):
                             plan, self.loaded_targets, self.loaded_distractors,
                             width * supersample, height * supersample,
                         )
+                        unoccluded = None
+                    elif cfg.mask_backend == "eevee_aov":
+                        aov_path = output / f"scene_{frame_no:02d}_eevee_aov_mask.npy"
+                        if not aov_path.is_file():
+                            raise FileNotFoundError(f"Eevee AOV mask missing: {aov_path.name}")
+                        mask = np.load(aov_path, allow_pickle=False).astype(np.uint16, copy=False)
+                        if mask.shape != (height, width):
+                            raise RuntimeError(
+                                f"Eevee AOV mask has shape {mask.shape}; expected {(height, width)}"
+                            )
                         unoccluded = None
                     else:
                         drawables = collect_drawables(plan, self.loaded_targets, self.loaded_distractors)

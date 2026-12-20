@@ -25,6 +25,13 @@ class TestConfigLoading(unittest.TestCase):
         self.assertTrue(cfg.annotations.formats.coco)
         self.assertTrue(cfg.annotations.formats.instance_masks)
 
+    def test_eevee_aov_mask_backend_is_an_explicit_option(self) -> None:
+        cfg = load_pipeline_config(
+            REPO_ROOT / "configs" / "pipeline.yaml",
+            overrides=["runtime.backend=eevee", "runtime.eevee.mask_backend=eevee_aov"],
+        )
+        self.assertEqual(cfg.runtime.eevee.mask_backend, "eevee_aov")
+
     def test_cli_dot_overrides(self) -> None:
         cfg = load_pipeline_config(
             REPO_ROOT / "configs" / "pipeline.yaml",

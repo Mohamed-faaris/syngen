@@ -399,19 +399,30 @@ def render_one(plan, manifest, output_dir):
         tree = scene.node_tree
         tree.nodes.clear()
         render_layers = tree.nodes.new("CompositorNodeRLayers")
-        index_output = tree.nodes.new("CompositorNodeOutputFile")
-        index_output.base_path = str(output_dir)
-        index_output.format.file_format = "OPEN_EXR"
-        index_output.format.color_depth = "32"
-        index_output.file_slots[0].path = "__eevee_index_"
-        tree.links.new(render_layers.outputs["IndexOB"], index_output.inputs[0])
-        viewer = tree.nodes.new("CompositorNodeViewer")
-        tree.links.new(render_layers.outputs["IndexOB"], viewer.inputs[0])
         composite = tree.nodes.new("CompositorNodeComposite")
         tree.links.new(render_layers.outputs["Image"], composite.inputs[0])
-        index_output.format.color_mode = "RGB"
-        print("EEVEE_QA_OUTPUTS", [socket.name for socket in render_layers.outputs], flush=True)
-        print("EEVEE_QA_NODE", index_output.base_path, index_output.file_slots[0].path, scene.render.use_compositing, flush=True)
+        if str(manifest.get("mask_backend", "moderngl")) == "eevee_aov":
+            aov = next((item for item in scene.view_layers[0].aovs if item.name == "InstanceID"), None)
+            if aov is None:
+                aov = scene.view_layers[0].aovs.add()
+            aov.name = "InstanceID"
+            aov.type = "VALUE"
+            index_output = tree.nodes.new("CompositorNodeOutputFile")
+            index_output.base_path = str(output_dir)
+            index_output.format.file_format = "OPEN_EXR"
+            index_output.format.color_depth = "32"
+            index_output.format.color_mode = "RGB"
+            index_output.file_slots[0].path = f"scene_{int(plan['frame_index']) + 1:02d}_aov_"
+            tree.links.new(render_layers.outputs["InstanceID"], index_output.inputs[0])
+        else:
+            index_output = tree.nodes.new("CompositorNodeOutputFile")
+            index_output.base_path = str(output_dir)
+            index_output.format.file_format = "OPEN_EXR"
+            index_output.format.color_depth = "32"
+            index_output.file_slots[0].path = "__eevee_index_"
+            tree.links.new(render_layers.outputs["IndexOB"], index_output.inputs[0])
+            viewer = tree.nodes.new("CompositorNodeViewer")
+            tree.links.new(render_layers.outputs["IndexOB"], viewer.inputs[0])
         requested_exposure = float(manifest.get("exposure", -0.65))
         scene.view_settings.exposure = requested_exposure
     else:
@@ -544,6 +555,29 @@ def render_one(plan, manifest, output_dir):
                 float(spec.get("yaw_rad", 0.0)),
             )
 
+    if engine in {"BLENDER_EEVEE", "EEVEE"} and str(manifest.get("mask_backend", "moderngl")) == "eevee_aov":
+        target_materials = {}
+        for obj in bpy.context.scene.objects:
+            if obj.type != "MESH" or int(obj.pass_index) <= 0:
+                continue
+            for material in obj.data.materials:
+                if material is not None:
+                    target_materials[material.name] = material
+        for material in target_materials.values():
+            if not material.use_nodes:
+                material.use_nodes = True
+            nodes = material.node_tree.nodes
+            if any(node.bl_idname == "ShaderNodeOutputAOV" and node.name == "InstanceID" for node in nodes):
+                continue
+            object_info = nodes.new("ShaderNodeObjectInfo")
+            object_info.label = "SynGen Instance ID"
+            object_info.location = (-500, -400)
+            aov_output = nodes.new("ShaderNodeOutputAOV")
+            aov_output.name = "InstanceID"
+            aov_output.label = "InstanceID VALUE"
+            aov_output.location = (-250, -400)
+            material.node_tree.links.new(object_info.outputs["Object Index"], aov_output.inputs["Value"])
+
     setup_world(plan["lighting"])
     setup_lighting(plan)
     camera_obj = setup_camera(
@@ -573,6 +607,19 @@ def render_one(plan, manifest, output_dir):
     started = time.perf_counter()
     bpy.ops.render.render(write_still=True)
     elapsed_ms = (time.perf_counter() - started) * 1000.0
+    if engine in {"BLENDER_EEVEE", "EEVEE"} and str(manifest.get("mask_backend", "moderngl")) == "eevee_aov":
+        aov_path = output_dir / f"scene_{int(plan['frame_index']) + 1:02d}_aov_0001.exr"
+        if not aov_path.is_file():
+            raise FileNotFoundError(f"Eevee AOV output missing: {aov_path}")
+        aov_image = bpy.data.images.load(str(aov_path), check_existing=False)
+        try:
+            pixels = np.asarray(aov_image.pixels[:], dtype=np.float32).reshape(
+                (scene.render.resolution_y, scene.render.resolution_x, 4)
+            )
+            aov_mask = np.rint(pixels[::-1, :, 0]).clip(0, 65535).astype(np.uint16)
+            np.save(output_dir / f"scene_{int(plan['frame_index']) + 1:02d}_eevee_aov_mask.npy", aov_mask)
+        finally:
+            bpy.data.images.remove(aov_image)
     if engine in {"BLENDER_EEVEE", "EEVEE"} and bool(manifest.get("qa_reference_masks", False)):
         # QA-only binary ID references. Render one visible instance ID at a time
         # with unlit white/black materials. This avoids 8-bit grayscale quantizing

@@ -1,0 +1,63 @@
+prepared scenes 30 preset entries 10 worker /home/darsipro/local-code-twin/syngen/runs/eevee_aov_30_presets_20261220/_eevee_aov_bpy_worker.py
+1 retail gondola matte_white wide_front objects 11
+2 retail gondola matte_white left_oblique objects 12
+3 retail gondola matte_white right_elevated objects 11
+4 retail gondola warm_cluttered_aisle wide_front objects 11
+5 retail gondola warm_cluttered_aisle left_oblique objects 12
+6 retail gondola warm_cluttered_aisle right_elevated objects 10
+7 retail compact_pegboard cool_compact wide_front objects 9
+8 retail compact_pegboard cool_compact left_oblique objects 10
+9 retail compact_pegboard cool_compact right_elevated objects 10
+10 retail wire_rack open_chrome_wire wide_front objects 12
+11 retail wire_rack open_chrome_wire left_oblique objects 12
+12 retail wire_rack open_chrome_wire right_elevated objects 12
+13 retail wood_cabinet warm_oak wide_front objects 12
+14 retail wood_cabinet warm_oak left_oblique objects 12
+15 retail wood_cabinet warm_oak right_elevated objects 12
+16 retail glass_display cool_glass wide_front objects 12
+17 retail glass_display cool_glass left_oblique objects 12
+18 retail glass_display cool_glass right_elevated objects 12
+19 retail glossy_steel_rack brushed_steel wide_front objects 12
+20 retail glossy_steel_rack brushed_steel left_oblique objects 11
+21 retail glossy_steel_rack brushed_steel right_elevated objects 12
+22 warehouse industrial_pallet_rack heavy_duty_grey wide_front objects 12
+23 warehouse industrial_pallet_rack heavy_duty_grey left_oblique objects 12
+24 warehouse industrial_pallet_rack heavy_duty_grey right_elevated objects 12
+25 warehouse industrial_panel_rack graphite_safety_orange wide_front objects 12
+26 warehouse industrial_panel_rack graphite_safety_orange left_oblique objects 12
+27 warehouse industrial_panel_rack graphite_safety_orange right_elevated objects 12
+28 pharmacy gondola matte_white wide_front objects 12
+29 pharmacy gondola matte_white left_oblique objects 12
+30 pharmacy gondola matte_white right_elevated objects 11
+MODERNGL_RENDERER {'vendor': 'NVIDIA Corporation', 'renderer': 'NVIDIA Tegra Orin (nvgpu)/integrated', 'version': '3.3.0 NVIDIA 540.4.0'}
+01/30 retail/matte_white/wide_front AOV 1690.3ms old 1514.8ms acc 99.994% frac 0.0262%
+02/30 retail/matte_white/left_oblique AOV 1563.5ms old 1373.7ms acc 99.990% frac 0.0237%
+03/30 retail/matte_white/right_elevated AOV 1569.2ms old 1375.7ms acc 99.988% frac 0.0311%
+04/30 retail/warm_cluttered_aisle/wide_front AOV 1590.3ms old 1350.9ms acc 99.990% frac 0.0248%
+05/30 retail/warm_cluttered_aisle/left_oblique AOV 1571.7ms old 1367.6ms acc 99.989% frac 0.0324%
+06/30 retail/warm_cluttered_aisle/right_elevated AOV 1576.2ms old 1345.2ms acc 99.990% frac 0.0316%
+07/30 retail/cool_compact/wide_front AOV 1393.4ms old 1227.4ms acc 99.993% frac 0.0227%
+08/30 retail/cool_compact/left_oblique AOV 1300.5ms old 1170.5ms acc 99.993% frac 0.0230%
+09/30 retail/cool_compact/right_elevated AOV 1372.5ms old 1198.3ms acc 99.989% frac 0.0266%
+10/30 retail/open_chrome_wire/wide_front AOV 1528.6ms old 1328.1ms acc 99.992% frac 0.0258%
+11/30 retail/open_chrome_wire/left_oblique AOV 1735.7ms old 1519.2ms acc 99.993% frac 0.0221%
+12/30 retail/open_chrome_wire/right_elevated AOV 1623.1ms old 1456.4ms acc 99.991% frac 0.0224%
+13/30 retail/warm_oak/wide_front AOV 1526.6ms old 1332.1ms acc 99.988% frac 0.0273%
+14/30 retail/warm_oak/left_oblique AOV 1542.8ms old 1352.7ms acc 99.991% frac 0.0277%
+15/30 retail/warm_oak/right_elevated AOV 1486.7ms old 1300.9ms acc 99.988% frac 0.0309%
+16/30 retail/cool_glass/wide_front AOV 1614.5ms old 1398.7ms acc 99.990% frac 0.0252%
+17/30 retail/cool_glass/left_oblique AOV 1501.9ms old 1327.1ms acc 99.990% frac 0.0326%
+18/30 retail/cool_glass/right_elevated AOV 1506.9ms old 1321.4ms acc 99.994% frac 0.0231%
+19/30 retail/brushed_steel/wide_front AOV 1348.5ms old 1203.0ms acc 99.994% frac 0.0237%
+20/30 retail/brushed_steel/left_oblique AOV 1364.0ms old 1219.2ms acc 99.991% frac 0.0280%
+21/30 retail/brushed_steel/right_elevated AOV 1474.2ms old 1319.2ms acc 99.988% frac 0.0283%
+22/30 warehouse/heavy_duty_grey/wide_front AOV 1346.6ms old 1235.6ms acc 99.991% frac 0.0263%
+23/30 warehouse/heavy_duty_grey/left_oblique AOV 1426.8ms old 1308.1ms acc 99.989% frac 0.0279%
+24/30 warehouse/heavy_duty_grey/right_elevated AOV 1400.5ms old 1287.3ms acc 99.992% frac 0.0211%
+25/30 warehouse/graphite_safety_orange/wide_front AOV 1396.0ms old 1274.7ms acc 99.992% frac 0.0285%
+26/30 warehouse/graphite_safety_orange/left_oblique AOV 1421.4ms old 1287.0ms acc 99.991% frac 0.0218%
+27/30 warehouse/graphite_safety_orange/right_elevated AOV 1356.2ms old 1192.2ms acc 99.991% frac 0.0295%
+28/30 pharmacy/matte_white/wide_front AOV 1605.2ms old 1409.5ms acc 99.994% frac 0.0245%
+29/30 pharmacy/matte_white/left_oblique AOV 1583.9ms old 1404.6ms acc 99.989% frac 0.0231%
+30/30 pharmacy/matte_white/right_elevated AOV 1556.8ms old 1356.6ms acc 99.992% frac 0.0258%
+SUMMARY {"baseline_rgb_ms": 1274.1639711079188, "moderngl_mask_ms": 51.093007472809404, "old_pipeline_total_ms": 1325.2569785807282, "aov_optimized_ms": 1499.1518006640642, "saved_ms": -173.89482208333598, "speedup_vs_old_pipeline": 0.8846464093065339, "aov_fractional_ratio": 0.00026255063657407406, "pixel_accuracy_vs_moderngl": 0.9999096860532407, "foreground_iou_vs_moderngl": 0.9043465767448065, "mean_instance_iou_vs_moderngl": 0.6965783266273803, "rgb_mae_vs_baseline": 0.0}

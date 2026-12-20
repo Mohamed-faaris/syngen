@@ -1,0 +1,14 @@
+{
+  "backend": "blenderproc",
+  "images": 6,
+  "resolution": [
+    480,
+    320
+  ],
+  "wall_seconds": 24.1369,
+  "cpu_seconds": 0.0898,
+  "peak_rss_kb": 140884,
+  "peak_vmsize_kb": 922116,
+  "max_rss_resource_kb": 140884,
+  "status": "ok"
+}

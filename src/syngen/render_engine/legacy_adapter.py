@@ -43,7 +43,10 @@ class LegacyBackendAdapter:
         camera_payload = asdict(job.scene.plan.camera) if job.scene.plan.camera is not None else None
         camera_fingerprint = hashlib.sha256(json.dumps(
             camera_payload, sort_keys=True, default=str).encode("utf-8")).hexdigest()
-        snapshot_hash = str(job.scene.metadata.get("snapshot_hash", "legacy:" + job.scene.scene_id))
+        snapshot_hash = (
+            job.scene.snapshot.snapshot_id if job.scene.snapshot is not None
+            else str(job.scene.metadata.get("snapshot_hash", "legacy:" + job.scene.scene_id))
+        )
         available = {RenderPass.RGB: frame.rgb, RenderPass.INSTANCE_ID: frame.instance_mask}
         if frame.depth_m is not None:
             available[RenderPass.DEPTH] = frame.depth_m

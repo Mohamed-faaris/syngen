@@ -72,7 +72,7 @@ class EeveeBackend(RenderBackend):
             output.mkdir()
             manifest = {
                 "engine": "BLENDER_EEVEE",
-                "qa_reference_masks": False,
+                "qa_reference_masks": cfg.mask_backend in {"eevee_aov", "eevee_reference"},
                 "mask_backend": cfg.mask_backend,
                 "output_dir": str(output),
                 "resolution": {"width": width, "height": height},
@@ -122,10 +122,10 @@ class EeveeBackend(RenderBackend):
                             width * supersample, height * supersample,
                         )
                         unoccluded = None
-                    elif cfg.mask_backend == "eevee_aov":
-                        aov_path = output / f"scene_{frame_no:02d}_eevee_aov_mask.npy"
+                    elif cfg.mask_backend in {"eevee_aov", "eevee_reference"}:
+                        aov_path = output / f"scene_{frame_no:02d}_eevee_reference_ids.npy"
                         if not aov_path.is_file():
-                            raise FileNotFoundError(f"Eevee AOV mask missing: {aov_path.name}")
+                            raise FileNotFoundError(f"Eevee reference mask missing: {aov_path.name}")
                         mask = np.load(aov_path, allow_pickle=False).astype(np.uint16, copy=False)
                         if mask.shape != (height, width):
                             raise RuntimeError(

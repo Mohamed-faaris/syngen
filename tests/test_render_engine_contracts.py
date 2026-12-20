@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import patch
 
 from syngen.render_engine.assembly import PassAssemblyError, assemble_passes
 from syngen.render_engine.contracts import EngineCapabilities, EngineDescriptor, PassResult, RenderJob, RenderPass
@@ -43,6 +44,23 @@ class TestRenderEngineContracts(unittest.TestCase):
         registry.register(descriptor)
         with self.assertRaises(ValueError):
             registry.register(descriptor)
+
+    def test_plugin_registry_discovers_installed_entry_points(self):
+        descriptor = EngineDescriptor('native-usd-test', '1.0', EngineCapabilities(
+            frozenset({RenderPass.RGB, RenderPass.INSTANCE_ID}), architectures=('aarch64',),
+            devices=('gpu',)), 'native.adapter')
+        class Plugin:
+            def __init__(self): self.descriptor = descriptor
+            def create_adapter(self, config): return {'config': config, 'native': True}
+        class Entry:
+            name = 'native-usd-test'
+            def load(self): return Plugin
+        registry = RenderPluginRegistry()
+        with patch('syngen.render_engine.registry.metadata.entry_points', return_value=[Entry()]):
+            self.assertEqual(registry.discover(), ('native-usd-test',))
+        self.assertEqual(registry.descriptors(), (descriptor,))
+        self.assertEqual(registry.create_adapter('native-usd-test', {'snapshot': 'scene.usda'}),
+                         {'config': {'snapshot': 'scene.usda'}, 'native': True})
 
     def test_plugin_registry_creates_adapter(self):
         descriptor = EngineDescriptor('plugin-x', '1', EngineCapabilities(

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from typing import Any, Dict, List
+from dataclasses import replace
+from pathlib import Path
 import platform
 
 import numpy as np
@@ -15,6 +17,8 @@ from syngen.backends.base import RenderBackend, RenderFrame
 from syngen.backends.registry import build_backend
 from syngen.config.schemas import PipelineConfig
 from syngen.scene_generator import SceneArtifact, SceneGenerator
+from syngen.scene_generator.usd_compiler import compile_scene_plan
+from syngen.scene_snapshot import SnapshotManager
 from syngen.render_engine import EngineRegistry, RenderPluginRegistry, RenderJob, RenderPass, assemble_passes
 from syngen.render_engine.legacy_adapter import LegacyBackendPlugin, legacy_descriptors
 from syngen.postprocess.augment import apply_camera_postprocess
@@ -89,6 +93,11 @@ def run_pipeline(cfg: PipelineConfig) -> Dict[str, Any]:
 
     scenes: List[SceneArtifact] = []
     scene_generator = SceneGenerator()
+    snapshot_manager = (
+        SnapshotManager(Path(cfg.output_dir) / "snapshots")
+        if cfg.runtime.scene_artifact_format == "usd_snapshot" else None
+    )
+    pending_snapshots = []
     for idx, split in enumerate(splits):
         env_idx = int(master_rng.choice(len(cfg.environments), p=probs))
         env_preset = cfg.environments[env_idx].preset
@@ -98,20 +107,63 @@ def run_pipeline(cfg: PipelineConfig) -> Dict[str, Any]:
             env_preset=env_preset, loaded_targets=loaded_targets,
             loaded_distractors=loaded_distractors,
         )
+        if cfg.runtime.scene_artifact_format == "usd_snapshot":
+            scene_stem = "{}_{:06d}".format(artifact.plan.environment_name, artifact.plan.frame_index)
+            usd_path = Path(cfg.output_dir) / "scenes" / split / (scene_stem + ".usda")
+            snapshot_store = Path(cfg.output_dir) / "snapshots"
+            compile_scene_plan(
+                artifact.plan, loaded_targets, loaded_distractors, usd_path, overwrite=False,
+                texture_root=Path(cfg.output_dir) / "scenes" / "_textures",
+            )
+            snapshot = snapshot_manager.create(
+                usd_path,
+                random_seed=frame_seed,
+                metadata={
+                    "scene_id": artifact.scene_id,
+                    "frame_index": int(idx),
+                    "split": split,
+                    "environment": artifact.plan.environment_name,
+                    "generator": "syngen.scene-generator",
+                },
+            )
+            pending_snapshots.append(snapshot)
+            artifact = replace(
+                artifact,
+                snapshot=snapshot,
+                metadata={
+                    **dict(artifact.metadata),
+                    "snapshot_hash": snapshot.snapshot_id,
+                    "usd_path": snapshot.usd_path,
+                    "snapshot_manifest": str(snapshot_store / snapshot.snapshot_id / "manifest.json"),
+                },
+            )
         scenes.append(artifact)
 
-    # 3. Render via selected backend & export YOLO, COCO JSON, Instance PNGs, and QC overlays
+    if snapshot_manager is not None:
+        snapshot_manager.verify_many(pending_snapshots)
+
+    # 3. Render via the selected Render Engine plugin and export the dataset.
     exporter = DatasetExporter(cfg)
     exporter.set_asset_manifest(asset_catalog.to_list())
-    backend = _build_backend(cfg, loaded_targets, loaded_distractors)
+    # Native plugins are discovered first. The old ScenePlan backend bridge is
+    # instantiated only when no native plugin owns the selected engine name.
+    plugin_registry = RenderPluginRegistry()
+    plugin_registry.discover()
+    native_descriptors = {item.name: item for item in plugin_registry.descriptors()}
+    backend = None
+    if cfg.runtime.backend in native_descriptors:
+        engine_descriptor = native_descriptors[cfg.runtime.backend]
+    else:
+        engine_descriptor = next(
+            item for item in legacy_descriptors() if item.name == cfg.runtime.backend
+        )
+        backend = _build_backend(cfg, loaded_targets, loaded_distractors)
+        plugin_registry.register(LegacyBackendPlugin(engine_descriptor, lambda _config: backend))
 
     engine_registry = EngineRegistry()
-    for descriptor in legacy_descriptors():
-        engine_registry.register(descriptor)
+    engine_registry.register(engine_descriptor)
     engine_descriptor = engine_registry.get(cfg.runtime.backend)
     requested_passes = {RenderPass.RGB, RenderPass.INSTANCE_ID}
-    if RenderPass.DEPTH in engine_descriptor.capabilities.passes:
-        requested_passes.add(RenderPass.DEPTH)
     capabilities = engine_descriptor.capabilities
     architecture = platform.machine().lower()
     if architecture not in capabilities.architectures:
@@ -125,9 +177,14 @@ def run_pipeline(cfg: PipelineConfig) -> Dict[str, Any]:
     if not requested_passes.issubset(capabilities.passes):
         raise RuntimeError("Render engine {} cannot provide all requested passes".format(
             engine_descriptor.name))
-    plugin_registry = RenderPluginRegistry()
-    plugin_registry.register(LegacyBackendPlugin(engine_descriptor, lambda _config: backend))
-    adapter = plugin_registry.create_adapter(cfg.runtime.backend)
+    if RenderPass.DEPTH in capabilities.passes:
+        requested_passes.add(RenderPass.DEPTH)
+
+    adapter = plugin_registry.create_adapter(cfg.runtime.backend, config={
+        "pipeline_config": cfg,
+        "loaded_targets": loaded_targets,
+        "loaded_distractors": loaded_distractors,
+    })
     jobs = [
         RenderJob(
             scene=artifact,
@@ -141,7 +198,10 @@ def run_pipeline(cfg: PipelineConfig) -> Dict[str, Any]:
     ]
 
     try:
-        pass_iterator = iter(adapter.render_batch_jobs(jobs))
+        if callable(getattr(adapter, "render_batch_jobs", None)):
+            pass_iterator = iter(adapter.render_batch_jobs(jobs))
+        else:
+            pass_iterator = (adapter.render(job) for job in jobs)
         for job in jobs:
             pass_results = next(pass_iterator)
             passes = assemble_passes(pass_results)
@@ -176,6 +236,10 @@ def run_pipeline(cfg: PipelineConfig) -> Dict[str, Any]:
             raise RuntimeError("Render adapter yielded more frames than requested jobs")
         return exporter.finalize()
     finally:
-        close = getattr(backend, "close", None)
+        close = getattr(adapter, "close", None)
         if callable(close):
             close()
+        elif backend is not None:
+            backend_close = getattr(backend, "close", None)
+            if callable(backend_close):
+                backend_close()

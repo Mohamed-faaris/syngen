@@ -255,14 +255,19 @@ runtime for Jetson. A source build and CUDA-specific validation are required
 before this engine can be safely enabled here. The x86-64 Linux wheel is not
 compatible with Orin.
 
-## USD scene snapshots (initial foundation)
+## USD scene snapshots (default scene artifact)
 
-SynGen's accepted architecture uses OpenUSD as its canonical scene contract. The initial snapshot manager validates a file-backed USD stage against the SynGen profile (Z-up, metres, and a valid `defaultPrim`), pins resolved dependencies by SHA-256, and persists a deterministic snapshot manifest. Verify a snapshot before a render job starts.
+OpenUSD is now the default persistent scene representation. Every generated
+sample is compiled to a file-backed USD stage, packaged as an immutable
+`SceneSnapshot`, and verified before its Render Engine job starts. Snapshot
+manifests pin the root layer and all resolved geometry/texture dependencies by
+SHA-256. Shared content-addressed material textures live under
+`scenes/_textures/` rather than being duplicated for each frame.
 
-Install OpenUSD bindings where a compatible build is available:
+OpenUSD is a core dependency (`usd-core>=24.3`):
 
 ```bash
-pip install -e '.[usd]'
+pip install -e .
 ```
 
 Example:
@@ -280,7 +285,12 @@ snapshot = manager.create(
 manager.verify(snapshot)
 ```
 
-This is the first migration slice, not yet the active rendering pipeline: current backends still consume `ScenePlan`. Snapshot inputs will become the render-job boundary after the USD scene compiler and composable render contracts are implemented. On platforms without a compatible `usd-core` wheel (including some ARM64 environments), install a platform-compatible OpenUSD build.
+The `RenderJob` carries the verified snapshot. Third-party native renderer
+plugins can consume `job.scene.snapshot` directly. The built-in renderers still
+use an explicit ScenePlan compatibility bridge while their engine-native USD
+readers are migrated; set `runtime.scene_artifact_format: scene_plan_compat`
+only on systems where OpenUSD is intentionally unavailable. On ARM64, use a
+platform-compatible OpenUSD build if the PyPI wheel is unavailable.
 
 
 ## Architecture boundaries
@@ -292,12 +302,22 @@ SynGen is organized around two logical subsystems:
 - **Render Engine** (`src/syngen/render_engine/`) owns render jobs, engine
   capabilities, adapters, plugin registries and composable pass validation.
 
-The existing backend implementations remain in `src/syngen/backends/` behind a
-compatibility adapter. The main pipeline now routes RGB and instance-ID outputs
-through the Render Engine job/pass contract while preserving batched rendering.
-OpenUSD snapshot support is an optional dependency; it is not yet the default
-pipeline input. See `docs/architecture/rendering-backend-design.md` for migration
-status and known limitations.
+The main pipeline creates a verified USD snapshot for each sample and passes
+it through the Render Engine job/pass contract. Third-party renderers can be
+installed as Python entry points in the `syngen.renderers` group. Built-in
+renderers still use an explicit ScenePlan compatibility adapter until their
+native USD readers are completed; see
+`docs/architecture/rendering-backend-design.md` for the exact migration boundary.
+
+### USD material profile
+
+The GLTF loader and USD compiler support base-colour, normal,
+metallic-roughness, occlusion and emissive maps, plus OPAQUE/MASK/BLEND alpha
+modes and per-material factors. Texture dependencies are content-addressed.
+The current profile uses `TEXCOORD_0`; KHR texture transforms, non-zero UV sets,
+per-texture sampler filtering parity and lens distortion are not yet supported.
+Occlusion is retained as a custom `UsdPreviewSurface` shader input so capable
+renderers can consume it; not every renderer evaluates that custom input yet.
 
 
 ## Programmatic Generation API
@@ -349,3 +369,57 @@ Environment fixture builders use the `syngen.environment_fixtures` entry-point
 group and `discover_environment_fixtures()`. Scene-generation strategies use
 `syngen.scene_generators` and `SceneGeneratorRegistry.discover()`. See
 `docs/architecture/rendering-backend-design.md` for the plugin contract.
+
+
+## Validation and benchmarking
+
+Validate the exported annotation files and masks, then load the YOLO-seg split
+through Ultralytics' actual dataset parser (the latter does not train a model):
+
+```bash
+python scripts/validate_dataset.py --dataset-dir /path/to/dataset
+python scripts/validate_ultralytics_dataset.py --dataset /path/to/dataset --imgsz 640
+# Rebuild YOLO-seg labels losslessly from COCO RLE if labels need repair.
+python scripts/rebuild_yolo_seg_labels_from_coco.py --dataset /path/to/dataset
+```
+
+Reproduce renderer throughput and target-device resource measurements:
+
+```bash
+python scripts/benchmark_renderers.py --scenes 10 --width 480 --height 320 --skip-mitsuba
+SYNGEN_BLENDERPROC_EXECUTABLE="$HOME/.local/bin/syngen-blenderproc" \
+  python scripts/benchmark_renderers.py --scenes 10 --width 480 --height 320 --skip-mitsuba
+python scripts/benchmark_renderer_resources.py \
+  --backends lightweight,moderngl,eevee,blenderproc \
+  --scenes 12 --width 640 --height 480
+```
+
+The resource benchmark samples the process tree and Jetson `tegrastats` (system
+RAM, GR3D and EMC). Jetson unified-memory deltas are system-level measurements,
+not per-process GPU-memory accounting.
+
+### BlenderProc on Jetson Orin
+
+See [`docs/architecture/blenderproc-orin.md`](docs/architecture/blenderproc-orin.md)
+for the tested ARM64 Blender 3.0.1 / BlenderProc 2.3 compatibility setup.
+
+For the tested runtime:
+
+```bash
+bash scripts/setup_blenderproc_orin.sh
+export SYNGEN_BLENDERPROC_EXECUTABLE="$HOME/.local/bin/syngen-blenderproc"
+```
+
+The worker renders RGB through Blender's compositor and generates per-instance
+Cycles emission masks. It deliberately avoids the all-zero `IndexOB` pass in
+the cached Blender build. Mask renders are slower than a working single-pass
+index buffer, but keep the same camera, geometry and occlusion as RGB.
+
+### Latest Orin validation
+
+The 2026-12-21 Orin run generated a 300-image segmentation dataset and validated
+COCO RLE, YOLO segmentation loading, USD snapshots, BlenderProc and Eevee mask
+paths, renderer throughput and resource usage. See
+[`artifacts/reports/syngen-completion-2026-12-21/report.md`](artifacts/reports/syngen-completion-2026-12-21/report.md)
+for the full results. Generated dataset files remain local and are not tracked
+in Git.

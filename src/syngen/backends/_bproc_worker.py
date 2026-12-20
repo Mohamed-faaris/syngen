@@ -13,6 +13,8 @@ from pathlib import Path
 import bpy
 import mathutils
 import numpy as np
+# Blender 3.0.1's bundled glTF importer still references the removed np.bool alias.
+np.__dict__.setdefault("bool", np.bool_)
 from PIL import Image
 
 
@@ -35,7 +37,11 @@ def _configure_cycles(manifest: dict) -> None:
     try:
         scene.view_settings.view_transform = "AgX"
     except Exception:
-        scene.view_settings.view_transform = "Filmic"
+        try:
+            scene.view_settings.view_transform = "Filmic"
+        except Exception:
+            # Minimal distro builds may ship only the Standard transform.
+            scene.view_settings.view_transform = "Standard"
     scene.view_settings.exposure = -0.65
 
     device = manifest.get("device", "auto").lower()
@@ -81,11 +87,14 @@ def _create_box(
     roughness: float,
     metallic: float,
     category_id: int = 0,
+    instance_id: int = 0,
 ) -> bproc.types.MeshObject:
     obj = bproc.object.create_primitive("CUBE", scale=[size[0] * 0.5, size[1] * 0.5, size[2] * 0.5])
     obj.set_name(name)
     obj.set_location(center)
     obj.set_cp("category_id", int(category_id))
+    obj.set_cp("instance_id", int(instance_id))
+    obj.blender_obj.pass_index = int(instance_id)
     _set_principled_material(obj, f"mat_{name}", color_rgb, roughness, metallic)
     return obj
 
@@ -104,7 +113,8 @@ def _build_robot_cell_enclosure(shelf_spec: dict) -> None:
     # Front wall behind camera to bounce light into shelf bays
     _create_box("room_wall_front", [0.0, 3.5, 1.4], [8.0, 0.05, 3.0], [0.90, 0.91, 0.92], 0.80, 0.0, 0)
     # Shelf base plinth so the rack sits solidly on the floor
-    base_z = min(shelf_spec["tier_top_z"]) - 0.04
+    tier_top_z = shelf_spec.get("tier_top_z") or [0.5]
+    base_z = min(tier_top_z) - 0.04
     if base_z > 0.02:
         _create_box("shelf_plinth", [0.0, 0.0, base_z * 0.5], [sw, sd, base_z], [0.84, 0.85, 0.87], 0.50, 0.1, 0)
 
@@ -184,7 +194,9 @@ def _import_gltf_group(obj_spec: dict) -> list:
     bproc_meshes = []
     for mo in mesh_objs:
         bm = bproc.types.MeshObject(mo)
-        bm.set_cp("category_id", int(obj_spec["instance_id"]))
+        bm.set_cp("category_id", int(obj_spec.get("class_id") or 0))
+        bm.set_cp("instance_id", int(obj_spec["instance_id"]))
+        mo.pass_index = int(obj_spec["instance_id"])
         for mat in bm.get_materials():
             try:
                 cur_r = float(mat.get_principled_shader_value("Roughness"))
@@ -219,9 +231,15 @@ def _setup_lighting(scene_spec: dict) -> None:
 
     hdri = lighting_spec.get("hdri_path")
     if hdri and Path(hdri).exists():
-        bproc.world.set_world_background_hdr_img(
-            hdri, strength=float(np.clip(lighting_spec["ambient_strength"], 0.08, 0.35))
-        )
+        strength = float(np.clip(lighting_spec["ambient_strength"], 0.08, 0.35))
+        try:
+            bproc.world.set_world_background_hdr_img(hdri, strength=strength)
+        except TypeError:
+            # BlenderProc 2.3 has no strength keyword; set the Background node.
+            bproc.world.set_world_background_hdr_img(hdri)
+            bg = bpy.context.scene.world.node_tree.nodes.get("Background")
+            if bg is not None:
+                bg.inputs[1].default_value = strength
     else:
         amb = lighting_spec["ambient_rgb"]
         bg = world.node_tree.nodes.get("Background")
@@ -231,7 +249,8 @@ def _setup_lighting(scene_spec: dict) -> None:
 
     # Vary lighting rig per frame (overhead, strong left/right directional, dim bay, or warm/cool LED)
     base_rgb = lighting_spec["ambient_rgb"]
-    base_int = float(lighting_spec["lights"][0]["intensity"])
+    light_specs = lighting_spec.get("lights") or []
+    base_int = float(light_specs[0].get("intensity", 1.0)) if light_specs else 1.0
     key_x = float(rng.uniform(-1.35, 1.35))
     key_y = float(rng.uniform(0.95, 1.75))
     key_z = float(rng.uniform(1.65, 2.45))
@@ -278,8 +297,29 @@ def _setup_lighting(scene_spec: dict) -> None:
             _aim_light_at(strip.blender_obj, [0.0, -sd * 0.12, tz])
 
 
+def _clean_up_scene() -> None:
+    """Clear per-frame Blender scene state across BlenderProc API generations."""
+    cleanup = getattr(bproc, "clean_up", None)
+    if callable(cleanup):
+        try:
+            cleanup(clean_up_camera=False)
+        except TypeError:
+            cleanup()
+        return
+    # BlenderProc 2.3 does not export clean_up(); remove linked scene objects
+    # directly while retaining the current scene and user preferences.
+    for obj in list(bpy.data.objects):
+        if obj.type != "CAMERA":
+            bpy.data.objects.remove(obj, do_unlink=True)
+    for collection in (bpy.data.meshes, bpy.data.curves, bpy.data.materials,
+                       bpy.data.lights, bpy.data.images):
+        for datablock in list(collection):
+            if datablock.users == 0:
+                collection.remove(datablock)
+
+
 def _render_scene(scene_spec: dict, manifest: dict, out_dir: Path) -> None:
-    bproc.clean_up(clean_up_camera=True)
+    _clean_up_scene()
     # Purge orphan images/materials so generic names like "Image_0" never bleed across frames
     for img in list(bpy.data.images):
         if img.users == 0:
@@ -318,7 +358,8 @@ def _render_scene(scene_spec: dict, manifest: dict, out_dir: Path) -> None:
                 color_rgb=obj_spec["procedural_color_rgb"] or [0.9, 0.9, 0.9],
                 roughness=0.55,
                 metallic=0.0,
-                category_id=0,
+                category_id=int(obj_spec.get("class_id") or 0),
+                instance_id=int(obj_spec["instance_id"]),
             )
             obj.set_rotation_euler([0.0, 0.0, float(obj_spec["yaw_rad"])])
 
@@ -341,20 +382,124 @@ def _render_scene(scene_spec: dict, manifest: dict, out_dir: Path) -> None:
     K = np.array([[fx, 0.0, cx], [0.0, fy, cy], [0.0, 0.0, 1.0]])
     bproc.camera.set_intrinsics_from_K_matrix(K, res["width"], res["height"])
 
-    rot = bproc.camera.rotation_from_forward_vec(
-        np.array(cam["look_at"]) - np.array(cam["position"]),
-        inplane_rot=math.radians(float(cam["roll_deg"])),
+    camera_position = mathutils.Vector(tuple(float(v) for v in cam["position"]))
+    camera_target = mathutils.Vector(tuple(float(v) for v in cam["look_at"]))
+    forward = camera_target - camera_position
+    if forward.length < 1e-8:
+        raise RuntimeError("Camera position and look_at must be different")
+    forward.normalize()
+    camera_quaternion = forward.to_track_quat("-Z", "Y")
+    camera_quaternion = camera_quaternion @ mathutils.Quaternion(
+        (0.0, 0.0, 1.0), math.radians(float(cam["roll_deg"]))
     )
-    cam2world = bproc.math.build_transformation_mat(cam["position"], rot)
-    bproc.camera.add_camera_pose(cam2world)
+    cam2world = np.eye(4, dtype=np.float64)
+    cam2world[:3, :3] = np.asarray(camera_quaternion.to_matrix(), dtype=np.float64)
+    cam2world[:3, 3] = np.asarray(camera_position, dtype=np.float64)
+    camera_frame = bproc.camera.add_camera_pose(cam2world)
+    # add_camera_pose keyframes the transform at frame_end; direct bpy renders
+    # must select that frame explicitly (BlenderProc's renderer normally does it).
+    bpy.context.scene.frame_set(camera_frame)
 
-    # 5. Render RGB + exact instance ID segmentation
-    bproc.renderer.enable_segmentation_output(map_by=["category_id"], default_values={"category_id": 0})
-    data = bproc.renderer.render()
-
+    # 5. Render RGB through a compositor output, then render exact per-instance
+    # emission masks through the same Cycles camera/geometry. BlenderProc 2.3's
+    # output loader assumes every pass is HxWxC, which is false for scalar passes.
+    # The cached Blender 3.0.1 ARM64 build also exposes IndexOB as all zeros.
     stem = f"frame_{int(scene_spec['frame_index']):06d}"
-    rgb = data["colors"][0]
-    mask = data["category_id_segmaps"][0].astype(np.uint16)
+    scene = bpy.context.scene
+    scene.use_nodes = True
+    scene.render.use_compositing = True
+    rgb_tree = scene.node_tree
+    rgb_tree.nodes.clear()
+    rgb_layers = rgb_tree.nodes.new("CompositorNodeRLayers")
+    rgb_output = rgb_tree.nodes.new("CompositorNodeOutputFile")
+    rgb_output.base_path = str(out_dir)
+    rgb_output.format.file_format = "PNG"
+    rgb_output.format.color_mode = "RGB"
+    rgb_output.format.color_depth = "8"
+    rgb_output.file_slots[0].path = stem + "_rgb_"
+    rgb_tree.links.new(rgb_layers.outputs["Image"], rgb_output.inputs[0])
+    bpy.ops.render.render(write_still=False)
+    rgb_candidates = sorted(out_dir.glob(stem + "_rgb_*.png"))
+    if not rgb_candidates:
+        raise RuntimeError("Cycles RGB compositor output is missing")
+    rgb_path = rgb_candidates[-1]
+    with Image.open(rgb_path) as rgb_image:
+        rgb = np.asarray(rgb_image.convert("RGB"), dtype=np.uint8)
+    rgb_path.unlink(missing_ok=True)
+
+    scene.use_nodes = False
+    scene.render.use_compositing = False
+    scene.render.use_sequencer = False
+    scene.render.image_settings.file_format = "PNG"
+    scene.render.image_settings.color_mode = "RGBA"
+    scene.render.image_settings.color_depth = "8"
+    scene.render.image_settings.compression = 0
+    scene.render.resolution_percentage = 100
+    scene.render.use_file_extension = True
+    scene.render.film_transparent = True
+    scene.view_settings.view_transform = "Standard"
+    scene.view_settings.look = "None"
+    scene.view_settings.exposure = 0.0
+    scene.view_settings.gamma = 1.0
+
+    if scene.world is None:
+        scene.world = bpy.data.worlds.new("SynGenMaskWorld")
+    # Disable HDRI/world nodes for mask passes; use an explicit black world.
+    scene.world.use_nodes = False
+    scene.world.color = (0.0, 0.0, 0.0)
+
+    def _emission_material(name: str, value: float):
+        material = bpy.data.materials.new(name)
+        material.use_nodes = True
+        material.node_tree.nodes.clear()
+        emission = material.node_tree.nodes.new("ShaderNodeEmission")
+        emission.inputs["Color"].default_value = (value, value, value, 1.0)
+        output = material.node_tree.nodes.new("ShaderNodeOutputMaterial")
+        material.node_tree.links.new(emission.outputs["Emission"], output.inputs["Surface"])
+        return material
+
+    mask_black = _emission_material(f"{stem}_mask_black", 0.0)
+    mask_white = _emission_material(f"{stem}_mask_white", 1.0)
+    mesh_objects = [obj for obj in bpy.data.objects if obj.type == "MESH"]
+    visible_ids = sorted({int(obj.pass_index) for obj in mesh_objects if int(obj.pass_index) > 0})
+    # Blender's glTF importer can reuse mesh datablocks across repeated imports
+    # of the same asset. Material-slot edits are datablock-wide, so isolate each
+    # object before assigning per-instance emission materials.
+    for obj in mesh_objects:
+        if obj.data.users > 1:
+            obj.data = obj.data.copy()
+    mask = np.zeros((manifest["resolution"]["height"], manifest["resolution"]["width"]),
+                    dtype=np.uint16)
+    for instance_id in visible_ids:
+        for obj in mesh_objects:
+            material = mask_white if int(obj.pass_index) == instance_id else mask_black
+            obj.data.materials.clear()
+            obj.data.materials.append(material)
+            # Force every slot to use the data-level mask material. glTF imports
+            # can leave object-linked slots that override obj.data.materials.
+            for slot in obj.material_slots:
+                slot.link = "DATA"
+                slot.material = material
+            # Existing glTF polygons can retain material indices >0 after the
+            # slots are cleared; those faces otherwise fall back to white.
+            for polygon in obj.data.polygons:
+                polygon.material_index = 0
+        mask_path = out_dir / f"{stem}_mask_{instance_id:05d}.png"
+        scene.render.filepath = str(mask_path.with_suffix(""))
+        bpy.ops.render.render(write_still=True)
+        if not mask_path.is_file():
+            candidates = sorted(out_dir.glob(mask_path.stem + "*.png"))
+            if not candidates:
+                raise RuntimeError("Cycles emission mask output is missing for instance {}".format(instance_id))
+            mask_path = candidates[-1]
+        with Image.open(mask_path) as mask_image:
+            rgba_mask = np.asarray(mask_image.convert("RGBA"))
+            binary = (rgba_mask[..., 0] > 127) & (rgba_mask[..., 3] > 0)
+        if binary.shape != mask.shape:
+            raise RuntimeError("Cycles emission mask dimensions do not match the RGB frame")
+        mask[binary] = np.uint16(instance_id)
+        mask_path.unlink(missing_ok=True)
+
     Image.fromarray(rgb).save(out_dir / f"{stem}_rgb.png")
     np.save(out_dir / f"{stem}_mask.npy", mask)
 
@@ -368,7 +513,8 @@ def main() -> None:
     out_dir = Path(manifest["output_dir"])
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    bproc.init()
+    compute_device = "CPU" if str(manifest.get("device", "auto")).lower() == "cpu" else "GPU"
+    bproc.init(compute_device=compute_device)
     for scene_spec in manifest["scenes"]:
         _render_scene(scene_spec, manifest, out_dir)
 

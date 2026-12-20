@@ -1,6 +1,6 @@
 # SynGen Rendering Architecture Proposal
 
-Status: migration in progress. The implementation now provides separate `scene_generator/` and `render_engine/` packages, a ScenePlan-to-USD compiler, immutable USD snapshot manifests, render-job/pass contracts, capability descriptors, plugin registries and a legacy backend adapter. Existing backend source files remain in `backends/` for compatibility; this is not yet a complete backend-directory move.
+Status: migration in progress. Each sample is now compiled to a verified USD snapshot and the Render Engine job carries that snapshot. Render plugin entry points are discovered from `syngen.renderers`; native plugins can consume `job.scene.snapshot`. Built-in backends remain behind an explicit ScenePlan compatibility adapter until their engine-native USD readers are complete. This is not yet a complete backend-directory move.
 
 ## 1. Current repository structure
 
@@ -49,7 +49,7 @@ flowchart TD
     N --> O[DatasetExporter]
 ```
 
-The current abstraction is a good starting point: `RenderBackend` already exists and both current backends return `RenderFrame`. The problem is that `lightweight.py` is doing several jobs at once.
+The current abstraction is a migration boundary: the Render Engine contract owns `RenderJob`, `PassResult`, capability negotiation and plugin discovery. The built-in ScenePlan backends are still adapted for compatibility; external plugins can bypass that bridge and read the immutable USD snapshot.
 
 ### Current responsibilities and coupling
 
@@ -382,12 +382,9 @@ The repository now contains two logical application boundaries:
 its calibration resolution (`calibration_width`, `calibration_height`). When
 provided, these values take precedence over randomized FOV and are scaled
 independently in X/Y to the requested render resolution. Partial calibration
-is rejected. The software rasterizer, ModernGL projection and PyRender camera consume the
-same scaled intrinsic matrix and have been exercised on the Orin target.
-Eevee has a sensor/pixel-aspect camera path and passed a render smoke test, but
-its calibrated projection still needs independent reprojection validation.
-The BlenderProc worker accepts calibrated intrinsics, but end-to-end validation
-is blocked by the cached BlenderProc/Blender version mismatch on this device.
+is rejected. The software rasterizer, ModernGL, PyRender, Eevee and BlenderProc camera
+paths consume the scaled intrinsic matrix and have been exercised on the Orin
+target. Eevee and BlenderProc calibrated-camera integration tests pass.
 Scene metadata records both the source calibration and effective per-frame
 intrinsics. Mitsuba rejects anisotropic intrinsics rather than silently
 producing inconsistent masks.
@@ -425,18 +422,40 @@ Scene-generator strategies can use the `syngen.scene_generators` entry-point
 group and `SceneGeneratorRegistry.discover()`.
 
 USD compilation now writes UV primvars and external PNG base-color textures
-for textured primitives. Texture files are content-addressed beside the USD
-layer and are included by OpenUSD dependency enumeration when snapshots are
-created. The compiler rejects missing UVs and invalid texture arrays rather
-than silently dropping texture data.
+for textured primitives. The glTF-to-USD path authors base-colour, normal,
+metallic-roughness, occlusion, emissive and alpha texture networks, preserves
+alpha mode/cutoff and double-sided state, and authors UV primvars. Texture files
+are content-addressed beside the USD layer and are included by OpenUSD
+dependency enumeration when snapshots are created. The compiler rejects
+missing UVs and invalid texture arrays rather than silently dropping texture
+data.
 
 
-### Eevee instance-mask caveat
+### Eevee instance-mask fallback
 
-The default Eevee configuration uses the ModernGL integer-mask renderer, not
-Blender's experimental AOV mask path. On the Orin test scene, ModernGL masks
-matched the software reference at IoU 0.9999. The opt-in `eevee_aov` path was
-also exercised but did not meet the same alignment threshold on a controlled
-procedural-scene check. Do not use `eevee_aov` for training datasets until its
-pixel alignment is repaired and regression-tested; keep
-`runtime.eevee.mask_backend: moderngl` for reliable instance IDs.
+The default Eevee configuration uses the ModernGL integer-mask renderer. The
+Blender 3.0.1 ARM64 build did not produce a usable material AOV/IndexOB output
+for the initial implementation. The opt-in `eevee_reference` mode therefore
+renders one binary emission reference pass per visible instance using the same
+Eevee camera and geometry. With calibrated off-centre intrinsics and camera roll, its per-instance mask
+passed the Orin calibrated-camera integration regression against ModernGL.
+`eevee_aov` remains a backward-compatible
+alias for this reference mode; it is not a single-pass shader AOV. This path is
+correct but costs approximately one extra render per instance, so use
+`runtime.eevee.mask_backend: moderngl` for bulk generation.
+
+
+## 8. Current snapshot-first pipeline and plugin contract
+
+1. `SceneGenerator` produces a deterministic `SceneArtifact` and a compatibility `ScenePlan`.
+2. `USDSceneCompiler` writes a file-backed USD stage, with content-addressed shared textures.
+3. `SnapshotManager` creates and verifies a `SceneSnapshot` manifest before rendering.
+4. The pipeline creates a `RenderJob` whose `scene` includes the verified snapshot.
+5. `RenderPluginRegistry.discover()` loads third-party plugins from the `syngen.renderers` Python entry-point group. A native adapter receives the full `RenderJob` and can open `job.scene.snapshot.usd_path`.
+6. If no native plugin is installed for a built-in renderer, `LegacyBackendPlugin` creates the explicit ScenePlan compatibility adapter.
+
+A native plugin must declare supported passes, platforms, architectures and devices. Its `render(job)` returns one `PassResult` per requested pass, all tagged with the same snapshot, scene and camera fingerprints. Optional `render_batch_jobs(jobs)` can preserve batching. The pipeline closes the adapter after the batch.
+
+### Remaining native-renderer migration
+
+The plugin discovery and snapshot-carrying job contract are implemented and tested. The built-in ModernGL, PyRender, Mitsuba, Eevee and BlenderProc implementations have not all been rewritten to consume USD natively. They still derive renderer-native geometry from `ScenePlan` through the compatibility bridge. This is the remaining portion of the native-renderer migration, not a completed task.

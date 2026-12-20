@@ -3,6 +3,10 @@
 # Backend mode: "lightweight", "moderngl" (GPU rasterizer), or "blenderproc" (Cycles)
 backend: "lightweight"
 
+# USD snapshots are the canonical generated scene artifact. Set to
+# scene_plan_compat only on systems where OpenUSD is intentionally unavailable.
+scene_artifact_format: "usd_snapshot"
+
 # Hardware execution target: "auto", "cuda", "optix", or "cpu"
 device: "auto"
 

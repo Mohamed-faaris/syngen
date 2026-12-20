@@ -1,0 +1,9 @@
+# Outer Python 3.10 environment for Jetson Orin + cached Blender 3.0.1.
+blenderproc==2.3.0
+pydantic>=2,<3
+numpy==1.26.4
+opencv-python-headless==4.10.0.84
+Pillow==10.4.0
+PyYAML==6.0.2
+pycocotools>=2.0.7
+requests==2.32.3

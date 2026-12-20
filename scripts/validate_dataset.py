@@ -24,11 +24,19 @@ def validate_dataset(dataset_dir: Path) -> int:
 
         images = sorted(img_dir.glob("*.png")) if img_dir.exists() else []
         stats[split] = {"images": len(images), "yolo_instances": 0, "coco_anns": 0}
+        coco_stem_to_id = {}
+        coco_ann_counts = {}
 
         if coco_path.exists():
             coco = json.loads(coco_path.read_text(encoding="utf-8"))
             stats[split]["coco_anns"] = len(coco.get("annotations", []))
             coco_images = {int(item["id"]): item for item in coco.get("images", [])}
+            coco_stem_to_id = {Path(item["file_name"]).stem: int(item["id"])
+                               for item in coco.get("images", [])}
+            coco_ann_counts = {image_id: 0 for image_id in coco_images}
+            for ann in coco.get("annotations", []):
+                image_id = int(ann.get("image_id", -1))
+                coco_ann_counts[image_id] = coco_ann_counts.get(image_id, 0) + 1
             if len(coco_images) != len(images):
                 errors.append(f"[{split}] COCO image count mismatch: {len(coco_images)} vs {len(images)}")
             for ann in coco.get("annotations", []):
@@ -67,6 +75,7 @@ def validate_dataset(dataset_dir: Path) -> int:
             if lbl_dir.exists() and not lbl_path.exists():
                 errors.append(f"[{split}] Missing YOLO label for {stem}")
             elif lbl_path.exists():
+                image_yolo_count = 0
                 for line in lbl_path.read_text(encoding="utf-8").splitlines():
                     if not line.strip():
                         continue
@@ -82,6 +91,15 @@ def validate_dataset(dataset_dir: Path) -> int:
                     if any(v < 0.0 or v > 1.0 for v in vals):
                         errors.append(f"[{split}] Out-of-bounds YOLO polygon in {lbl_path.name}: {line}")
                     stats[split]["yolo_instances"] += 1
+                    image_yolo_count += 1
+                image_id = coco_stem_to_id.get(stem)
+                if image_id is not None:
+                    expected_count = coco_ann_counts.get(image_id, 0)
+                    if image_yolo_count != expected_count:
+                        errors.append(
+                            f"[{split}] YOLO/COCO instance count mismatch for {stem}: "
+                            f"{image_yolo_count} vs {expected_count}"
+                        )
 
             mask_npy = mask_dir / f"{stem}.npy"
             if mask_dir.exists() and not mask_path.exists() and not mask_npy.exists():

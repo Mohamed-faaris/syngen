@@ -1,0 +1,14 @@
+{
+  "backend": "moderngl",
+  "images": 6,
+  "resolution": [
+    480,
+    320
+  ],
+  "wall_seconds": 0.8835,
+  "cpu_seconds": 0.8785,
+  "peak_rss_kb": 317868,
+  "peak_vmsize_kb": 1777968,
+  "max_rss_resource_kb": 317868,
+  "status": "ok"
+}

@@ -11,3 +11,7 @@ venv/
 outputs/
 runs/
 .DS_Store
+
+# Generated datasets are retained locally; do not commit multi-GB outputs.
+artifacts/datasets/
+artifacts/reports/renderer-resource-smoke/

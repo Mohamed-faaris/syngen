@@ -1,0 +1,14 @@
+{
+  "backend": "lightweight",
+  "images": 6,
+  "resolution": [
+    480,
+    320
+  ],
+  "wall_seconds": 11.4839,
+  "cpu_seconds": 11.4509,
+  "peak_rss_kb": 411120,
+  "peak_vmsize_kb": 1618176,
+  "max_rss_resource_kb": 411120,
+  "status": "ok"
+}

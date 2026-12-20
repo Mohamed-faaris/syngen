@@ -12,7 +12,7 @@ import os
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, Iterable, Optional, Tuple
 
 
 SNAPSHOT_FORMAT_VERSION = 1
@@ -144,6 +144,7 @@ class SnapshotManager:
         self.profile_version = profile_version
         self.meters_per_unit = float(meters_per_unit)
         self.up_axis = up_axis.upper()
+        self._creation_hash_cache: Dict[str, Tuple[int, int, str]] = {}
         if self.meters_per_unit <= 0:
             raise ValueError("meters_per_unit must be greater than zero")
         if self.up_axis not in {"Y", "Z"}:
@@ -225,7 +226,7 @@ class SnapshotManager:
             self._add_dependency(dependencies, path, "asset")
 
         root_path = source
-        root_hash = sha256_file(root_path)
+        root_hash = self._hash_for_creation(root_path)
         dependency_list = tuple(
             sorted(dependencies.values(), key=lambda item: item.uri)
         )
@@ -279,28 +280,62 @@ class SnapshotManager:
         return snapshot
 
     def verify(self, snapshot: SceneSnapshot) -> None:
-        """Verify snapshot identity and all pinned scene dependencies."""
-        if _snapshot_identity(snapshot) != snapshot.snapshot_id:
-            raise SnapshotError("Snapshot identity check failed")
-        root = Path(snapshot.usd_path)
-        if not root.is_file():
-            raise SnapshotError("Snapshot USD root layer is missing: {}".format(root))
-        if sha256_file(root) != snapshot.content_hash:
-            raise SnapshotError("USD root layer changed after snapshot creation")
-        for dependency in snapshot.dependencies:
-            path = Path(dependency.uri)
-            if not path.is_file():
-                raise SnapshotError(
-                    "Snapshot dependency is missing: {}".format(dependency.uri)
-                )
-            if path.stat().st_size != dependency.size_bytes:
-                raise SnapshotError(
-                    "Snapshot dependency size changed: {}".format(dependency.uri)
-                )
-            if sha256_file(path) != dependency.sha256:
-                raise SnapshotError(
-                    "Snapshot dependency changed: {}".format(dependency.uri)
-                )
+        """Verify one snapshot and all of its pinned scene dependencies."""
+        self.verify_many((snapshot,))
+
+    def verify_many(self, snapshots: Iterable[SceneSnapshot]) -> None:
+        """Verify a batch while hashing shared dependencies only once.
+
+        Dataset snapshots commonly reference the same content-addressed PBR
+        textures. A batch verification preserves the pre-render integrity
+        check without re-reading those shared files for every frame.
+        """
+        expected_by_path: Dict[str, set] = {}
+        sizes_by_path: Dict[str, int] = {}
+        root_paths = set()
+        for snapshot in snapshots:
+            if _snapshot_identity(snapshot) != snapshot.snapshot_id:
+                raise SnapshotError("Snapshot identity check failed")
+            root = Path(snapshot.usd_path).expanduser().resolve()
+            if not root.is_file():
+                raise SnapshotError("Snapshot USD root layer is missing: {}".format(root))
+            expected_by_path.setdefault(str(root), set()).add(snapshot.content_hash)
+            root_paths.add(str(root))
+            for dependency in snapshot.dependencies:
+                path = Path(dependency.uri).expanduser().resolve()
+                if not path.is_file():
+                    raise SnapshotError(
+                        "Snapshot dependency is missing: {}".format(dependency.uri)
+                    )
+                stat = path.stat()
+                if stat.st_size != dependency.size_bytes:
+                    raise SnapshotError(
+                        "Snapshot dependency size changed: {}".format(dependency.uri)
+                    )
+                expected_by_path.setdefault(str(path), set()).add(dependency.sha256)
+                sizes_by_path[str(path)] = dependency.size_bytes
+        for path_text, expected_hashes in expected_by_path.items():
+            if len(expected_hashes) != 1:
+                raise SnapshotError("Conflicting pinned hashes for dependency: {}".format(path_text))
+            path = Path(path_text)
+            if path_text in sizes_by_path and path.stat().st_size != sizes_by_path[path_text]:
+                raise SnapshotError("Snapshot dependency size changed: {}".format(path_text))
+            if sha256_file(path) not in expected_hashes:
+                if path_text in root_paths:
+                    raise SnapshotError("USD root layer changed after snapshot creation")
+                raise SnapshotError("Snapshot dependency changed: {}".format(path_text))
+
+    def _hash_for_creation(self, path: Path) -> str:
+        """Cache content-addressed files while compiling a multi-scene dataset."""
+        resolved = Path(path).expanduser().resolve()
+        stat = resolved.stat()
+        key = str(resolved)
+        cached = self._creation_hash_cache.get(key)
+        if cached and cached[0] == stat.st_mtime_ns and cached[1] == stat.st_size:
+            return cached[2]
+        digest = sha256_file(resolved)
+        self._creation_hash_cache[key] = (stat.st_mtime_ns, stat.st_size, digest)
+        return digest
 
     def _write_manifest(self, snapshot: SceneSnapshot) -> None:
         destination = self.store_dir / snapshot.snapshot_id
@@ -335,9 +370,8 @@ class SnapshotManager:
         except OSError:
             pass
 
-    @staticmethod
     def _add_dependency(
-        dependencies: Dict[str, AssetDependency], path: Path, kind: str
+        self, dependencies: Dict[str, AssetDependency], path: Path, kind: str
     ) -> None:
         if not path.is_file():
             raise SnapshotError("USD dependency does not exist: {}".format(path))
@@ -345,7 +379,7 @@ class SnapshotManager:
         if uri not in dependencies:
             dependencies[uri] = AssetDependency(
                 uri=uri,
-                sha256=sha256_file(path),
+                sha256=self._hash_for_creation(path),
                 size_bytes=path.stat().st_size,
                 kind=kind,
             )

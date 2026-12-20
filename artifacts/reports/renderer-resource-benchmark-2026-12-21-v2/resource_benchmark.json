@@ -1,0 +1,128 @@
+{
+  "device": "aarch64",
+  "platform": "Linux",
+  "scenes": 6,
+  "resolution": [
+    480,
+    320
+  ],
+  "memory_note": "Orin unified memory: process-tree RSS and system RAM deltas are reported; a discrete per-process VRAM counter is not exposed by tegrastats.",
+  "results": [
+    {
+      "backend": "lightweight",
+      "return_code": 0,
+      "process_tree_peak_rss_kb": 411120,
+      "peak_individual_process_hwm_kb": 411120,
+      "peak_system_ram_delta_kb": 338056,
+      "peak_system_ram_used_mb": 5687,
+      "max_gr3d_percent": 0,
+      "max_emc_percent": null,
+      "tegrastats_samples": 27,
+      "tracked_external_renderer_processes": 0,
+      "worker_result": {
+        "backend": "lightweight",
+        "images": 6,
+        "resolution": [
+          480,
+          320
+        ],
+        "wall_seconds": 11.4839,
+        "cpu_seconds": 11.4509,
+        "peak_rss_kb": 411120,
+        "peak_vmsize_kb": 1618176,
+        "max_rss_resource_kb": 411120,
+        "status": "ok"
+      },
+      "tail": [
+        "{\"backend\": \"lightweight\", \"images\": 6, \"resolution\": [480, 320], \"wall_seconds\": 11.4839, \"cpu_seconds\": 11.4509, \"peak_rss_kb\": 411120, \"peak_vmsize_kb\": 1618176, \"max_rss_resource_kb\": 411120, \"status\": \"ok\"}"
+      ]
+    },
+    {
+      "backend": "moderngl",
+      "return_code": 0,
+      "process_tree_peak_rss_kb": 313828,
+      "peak_individual_process_hwm_kb": 317868,
+      "peak_system_ram_delta_kb": 250076,
+      "peak_system_ram_used_mb": 5666,
+      "max_gr3d_percent": 31,
+      "max_emc_percent": null,
+      "tegrastats_samples": 4,
+      "tracked_external_renderer_processes": 0,
+      "worker_result": {
+        "backend": "moderngl",
+        "images": 6,
+        "resolution": [
+          480,
+          320
+        ],
+        "wall_seconds": 0.8835,
+        "cpu_seconds": 0.8785,
+        "peak_rss_kb": 317868,
+        "peak_vmsize_kb": 1777968,
+        "max_rss_resource_kb": 317868,
+        "status": "ok"
+      },
+      "tail": [
+        "{\"backend\": \"moderngl\", \"images\": 6, \"resolution\": [480, 320], \"wall_seconds\": 0.8835, \"cpu_seconds\": 0.8785, \"peak_rss_kb\": 317868, \"peak_vmsize_kb\": 1777968, \"max_rss_resource_kb\": 317868, \"status\": \"ok\"}"
+      ]
+    },
+    {
+      "backend": "eevee",
+      "return_code": 0,
+      "process_tree_peak_rss_kb": 790688,
+      "peak_individual_process_hwm_kb": 739136,
+      "peak_system_ram_delta_kb": 706744,
+      "peak_system_ram_used_mb": 6082,
+      "max_gr3d_percent": 12,
+      "max_emc_percent": null,
+      "tegrastats_samples": 12,
+      "tracked_external_renderer_processes": 1,
+      "worker_result": {
+        "backend": "eevee",
+        "images": 6,
+        "resolution": [
+          480,
+          320
+        ],
+        "wall_seconds": 5.3116,
+        "cpu_seconds": 0.3805,
+        "peak_rss_kb": 208556,
+        "peak_vmsize_kb": 1030224,
+        "max_rss_resource_kb": 208556,
+        "status": "ok"
+      },
+      "tail": [
+        "{\"backend\": \"eevee\", \"images\": 6, \"resolution\": [480, 320], \"wall_seconds\": 5.3116, \"cpu_seconds\": 0.3805, \"peak_rss_kb\": 208556, \"peak_vmsize_kb\": 1030224, \"max_rss_resource_kb\": 208556, \"status\": \"ok\"}"
+      ]
+    },
+    {
+      "backend": "blenderproc",
+      "return_code": 0,
+      "process_tree_peak_rss_kb": 1270668,
+      "peak_individual_process_hwm_kb": 1200076,
+      "peak_system_ram_delta_kb": 1181276,
+      "peak_system_ram_used_mb": 6436,
+      "max_gr3d_percent": 98,
+      "max_emc_percent": null,
+      "tegrastats_samples": 49,
+      "tracked_external_renderer_processes": 3,
+      "worker_result": {
+        "backend": "blenderproc",
+        "images": 6,
+        "resolution": [
+          480,
+          320
+        ],
+        "wall_seconds": 24.1369,
+        "cpu_seconds": 0.0898,
+        "peak_rss_kb": 140884,
+        "peak_vmsize_kb": 922116,
+        "max_rss_resource_kb": 140884,
+        "status": "ok"
+      },
+      "tail": [
+        "{\"backend\": \"blenderproc\", \"images\": 6, \"resolution\": [480, 320], \"wall_seconds\": 24.1369, \"cpu_seconds\": 0.0898, \"peak_rss_kb\": 140884, \"peak_vmsize_kb\": 922116, \"max_rss_resource_kb\": 140884, \"status\": \"ok\"}"
+      ]
+    }
+  ]
+}

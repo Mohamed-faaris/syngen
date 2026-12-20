@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import os
 import platform
 import sys
 import time
@@ -22,6 +23,7 @@ from create_sample_box import create_sample_white_blue_box_glb
 from syngen.assets.gltf_loader import load_gltf_mesh
 from syngen.backends.lightweight import LightweightBackend
 from syngen.backends.eevee_backend import EeveeBackend
+from syngen.backends.blenderproc_backend import BlenderProcBackend
 from syngen.backends.mitsuba import MitsubaBackend
 from syngen.backends.moderngl import ModernGLBackend
 from syngen.config.loader import load_pipeline_config
@@ -112,6 +114,10 @@ def main():
     parser.add_argument("--square-intrinsics", action="store_true", help="Use fx=fy and centered principal point to isolate sensor projection")
     parser.add_argument("--blender-executable", type=Path,
                         default=Path.home() / ".cache/syngen-render-benchmark/blender/3.0/usr/bin/blender")
+    parser.add_argument("--skip-mitsuba", action="store_true",
+                        help="Skip Mitsuba when its native Dr.Jit thread pool is unstable on the host")
+    parser.add_argument("--blenderproc-executable", type=Path,
+                        default=Path(os.environ.get("SYNGEN_BLENDERPROC_EXECUTABLE", "")))
     args = parser.parse_args()
     if args.scenes < 4:
         raise SystemExit("Use at least 4 scenes so warm-up and measured samples are both meaningful")
@@ -171,7 +177,8 @@ def main():
     mi_cfg = cfg.model_copy(deep=True) if hasattr(cfg, "model_copy") else cfg.copy(deep=True)
     mi_cfg.runtime.backend = "mitsuba"
     mi_cfg.runtime.mitsuba.variant = "llvm_ad_rgb"
-    results.append(benchmark("mitsuba_llvm", lambda: MitsubaBackend(mi_cfg, targets, {}), plans, reference_masks))
+    if not args.skip_mitsuba:
+        results.append(benchmark("mitsuba_llvm", lambda: MitsubaBackend(mi_cfg, targets, {}), plans, reference_masks))
 
     if args.blender_executable.is_file():
         eevee_cfg = cfg.model_copy(deep=True) if hasattr(cfg, "model_copy") else cfg.copy(deep=True)
@@ -181,6 +188,17 @@ def main():
         eevee_cfg.runtime.eevee.mask_require_hardware = True
         results.append(benchmark_full_batch(
             "eevee_blender3", lambda: EeveeBackend(eevee_cfg, targets, {}), plans, reference_masks
+        ))
+
+    if args.blenderproc_executable.is_file():
+        bproc_cfg = cfg.model_copy(deep=True) if hasattr(cfg, "model_copy") else cfg.copy(deep=True)
+        bproc_cfg.runtime.backend = "blenderproc"
+        bproc_cfg.runtime.blenderproc.blender_executable = str(args.blenderproc_executable.resolve())
+        bproc_cfg.runtime.blenderproc.cycles_samples = 2
+        bproc_cfg.runtime.blenderproc.use_denoiser = False
+        results.append(benchmark_full_batch(
+            "blenderproc_cycles", lambda: BlenderProcBackend(bproc_cfg, targets, {}),
+            plans, reference_masks
         ))
 
     report = {
@@ -198,9 +216,11 @@ def main():
             "Same deterministic ScenePlans and textured GLB were used for all backends.",
             "First two scenes per backend were warm-up and excluded from timing.",
             "Instance-mask IoU is measured against the software rasterizer output.",
-            "Mitsuba benchmark uses LLVM CPU variant; CUDA/OptiX availability is tested separately.",
+            ("Mitsuba benchmark uses LLVM CPU variant; CUDA/OptiX availability is tested separately."
+             if not args.skip_mitsuba else
+             "Mitsuba skipped in this run because Dr.Jit nanothread aborted on this ARM64 host."),
             "Eevee uses the cached Blender executable when available; its timing includes full worker startup.",
-            "BlenderProc is not included in this benchmark run.",
+            "BlenderProc is included when --blenderproc-executable or SYNGEN_BLENDERPROC_EXECUTABLE is set; its timing includes full worker startup.",
         ],
         "results": results,
     }

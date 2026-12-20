@@ -52,16 +52,25 @@ OpenUSD bindings are provided by the optional `usd` extra (`pip install -e '.[us
 
 ## Textured materials and camera calibration
 
-Textured mesh primitives author a vertex-interpolated `st` primvar and a
-`UsdUVTexture` connected to `UsdPreviewSurface.diffuseColor`. Texture images
-are stored under a sibling `<stage-stem>.textures/` directory using a SHA-256
-content-derived filename. This keeps USD layers portable as a directory tree
-and allows `SnapshotManager` to pin the texture dependency hashes. The first
-profile supports RGB/RGBA uint8 base-color images and glTF repeat, clamp and
-mirror wrap modes. It does not yet author normal, metallic-roughness, occlusion
-or emissive texture maps, nor glTF sampler filtering parity.
+Textured mesh primitives author a vertex-interpolated `st` primvar and
+`UsdUVTexture` networks for base colour, normal, metallic-roughness, occlusion
+and emissive maps. glTF material factors are applied in linear light where
+appropriate. Metallic and roughness use the glTF B/G channels; occlusion uses
+R. Normal-map scale is applied before authoring. OPAQUE, MASK and BLEND alpha
+modes are represented through opacity/threshold inputs and SynGen metadata.
+
+Texture images are stored under the shared `scenes/_textures/` directory with
+SHA-256 content-derived filenames. USD layers reference them with relative
+paths, and `SnapshotManager` pins each resolved texture dependency. The current
+profile supports `TEXCOORD_0` and glTF repeat, clamp and mirror wrap modes. It
+does not yet support `KHR_texture_transform`, alternate UV sets, exact sampler
+filtering parity, or lens-distortion models. Occlusion is retained as a custom
+`UsdPreviewSurface` input because the core Preview Surface schema has no
+standard ambient-occlusion input; a renderer must explicitly consume it.
 
 Calibrated pinhole intrinsics are authored as USD camera focal length, aperture
 and aperture offsets. Camera calibration is supplied at its native image
-resolution and scaled consistently by each render backend. Lens distortion is
-not represented by USD camera projection in this profile.
+resolution and scaled consistently by each render backend. The Orin ModernGL
+mask projection has passed an independent pinhole reprojection check with
+non-centred principal point, unequal focal lengths and camera roll. Lens
+distortion is not represented by USD camera projection in this profile.

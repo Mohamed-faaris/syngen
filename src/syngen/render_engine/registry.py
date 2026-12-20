@@ -1,4 +1,4 @@
-"""Small explicit plugin registry; entry-point discovery can be added later."""
+"""Renderer capability and installed-plugin registries with entry-point discovery."""
 from __future__ import annotations
 
 from typing import Dict, Iterable, Optional

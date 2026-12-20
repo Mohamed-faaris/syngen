@@ -30,17 +30,24 @@ class InstanceAnnotation:
 
 
 def _extract_polygons(binary_mask: np.ndarray, epsilon: float) -> List[List[float]]:
-    contours, _ = cv2.findContours(binary_mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    # Keep full contour points so thin/fragmented visible masks do not vanish
+    # when Douglas-Peucker simplification collapses them to a line.
+    contours, _ = cv2.findContours(binary_mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
     polygons: List[List[float]] = []
-    for cnt in contours:
-        if epsilon > 0.0:
-            cnt = cv2.approxPolyDP(cnt, epsilon, True)
-        pts = cnt.reshape(-1, 2)
-        if len(pts) < 3:
-            continue
-        poly = [float(coord) for xy in pts for coord in xy]
-        if len(poly) >= 6:
-            polygons.append(poly)
+    for contour in contours:
+        approx = cv2.approxPolyDP(contour, epsilon, True) if epsilon > 0.0 else contour
+        if len(approx) < 3:
+            approx = contour
+        if len(approx) < 3:
+            ys, xs = np.where(binary_mask > 0)
+            if xs.size:
+                x0, x1 = float(xs.min()), float(xs.max() + 1)
+                y0, y1 = float(ys.min()), float(ys.max() + 1)
+                approx = np.asarray([[[x0, y0]], [[x1, y0]], [[x1, y1]], [[x0, y1]]],
+                                    dtype=np.float32)
+        pts = approx.reshape(-1, 2)
+        if len(pts) >= 3:
+            polygons.append([float(coord) for xy in pts for coord in xy])
     return polygons
 
 
@@ -204,6 +211,12 @@ class DatasetExporter:
                                        "look_at": list(camera.look_at),
                                        "roll_deg": float(camera.roll_deg)} if camera else None),
                 "instance_registry": list(scene_artifact.metadata.get("instance_registry", [])),
+                "scene_artifact": {
+                    "format": "usd_snapshot" if scene_artifact.snapshot is not None else "scene_plan_compat",
+                    "usd_path": scene_artifact.snapshot.usd_path if scene_artifact.snapshot is not None else None,
+                    "snapshot_id": scene_artifact.snapshot.snapshot_id if scene_artifact.snapshot is not None else None,
+                    "snapshot_manifest": scene_artifact.metadata.get("snapshot_manifest"),
+                },
             })
             with (metadata_dir / "scenarios.jsonl").open("a", encoding="utf-8") as stream:
                 stream.write(json.dumps(scenario_payload, default=str) + "\n")
@@ -214,6 +227,8 @@ class DatasetExporter:
                 "height": int(h),
                 "seed": int(frame.plan.seed),
                 "backend_metadata": frame.metadata,
+                "snapshot_id": scene_artifact.snapshot.snapshot_id if scene_artifact.snapshot is not None else None,
+                "scene_usd_path": scene_artifact.snapshot.usd_path if scene_artifact.snapshot is not None else None,
                 "camera_intrinsics_px": camera_intrinsics,
                 "camera_intrinsics_order": ["fx", "fy", "cx", "cy"],
                 "camera_extrinsics": ({"position": list(camera.position),

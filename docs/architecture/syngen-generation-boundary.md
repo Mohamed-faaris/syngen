@@ -14,8 +14,8 @@ The current transport is in-process. `GenerationRequest` and `GenerationResult` 
 
 1. Dataset specification: class IDs, image dimensions, annotation rules, output formats and seed.
 2. Scenario generation: environment, object instances, transforms, camera and lighting intent.
-3. Scene generation: compile scenario intent into the current ScenePlan / SceneArtifact representation.
-4. Rendering: produce RGB, integer instance-ID and optional depth passes.
+3. Scene generation: compile scenario intent to a deterministic ScenePlan compatibility representation and a verified, immutable USD SceneSnapshot (the default persistent scene artifact).
+4. Rendering: pass the snapshot through RenderJob and produce RGB, integer instance-ID and optional depth passes. Built-in engines still use a compatibility adapter; external native plugins can consume USD directly.
 5. Ground truth: decode exact IDs and derive visible masks, boxes, areas and visibility.
 6. Quality: reject malformed passes or inconsistent instance registries; record warnings for unusual but valid samples.
 7. Export: write COCO, YOLO instance-segmentation labels, instance masks and previews.
@@ -38,7 +38,7 @@ The current transport is in-process. `GenerationRequest` and `GenerationResult` 
 
 ## Migration compatibility
 
-The existing PipelineConfig remains supported. `dataset_spec_from_pipeline_config` provides a normalized DatasetSpec view while legacy environment presets and ScenePlan placement continue to operate. Current renderers are accessed through the Render Engine legacy adapter. These bridges should be removed only after replacement implementations have equivalent coverage and tests.
+The existing PipelineConfig remains supported. `dataset_spec_from_pipeline_config` provides a normalized DatasetSpec view while legacy environment presets and ScenePlan placement continue to operate. USD snapshots are the default scene artifact; `scene_plan_compat` is an explicit escape hatch for systems without OpenUSD. Built-in renderers still use the Render Engine ScenePlan compatibility adapter. That adapter should be removed only after engine-native USD readers have equivalent coverage and tests.
 
 
 ### COCO segmentation encoding

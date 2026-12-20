@@ -10,6 +10,7 @@ from typing import Any, Dict, Mapping, Optional, Protocol, Sequence, Tuple
 
 from syngen.placement.layout import ScenePlan
 from syngen.scenario.contracts import Scenario
+from syngen.scene_snapshot import SceneSnapshot
 
 
 @dataclass(frozen=True)
@@ -20,6 +21,7 @@ class SceneArtifact:
     distractor_asset_names: Tuple[str, ...] = ()
     metadata: Mapping[str, Any] = field(default_factory=dict)
     scenario: Optional[Scenario] = None
+    snapshot: Optional[SceneSnapshot] = None
 
     @property
     def scene_id(self) -> str:

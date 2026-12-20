@@ -54,6 +54,14 @@ class TestPipelineEndToEnd(unittest.TestCase):
             self.assertTrue((out_dir / "assets.json").exists())
             self.assertTrue((out_dir / "metadata" / "scenarios.jsonl").exists())
             self.assertTrue((out_dir / "metadata" / "render_runs.jsonl").exists())
+            usd_scenes = list((out_dir / "scenes").glob("*/*.usda"))
+            snapshot_manifests = list((out_dir / "snapshots").glob("*/manifest.json"))
+            self.assertEqual(len(usd_scenes), 6)
+            self.assertEqual(len(snapshot_manifests), 6)
+            scenario_rows = [json.loads(line) for line in
+                             (out_dir / "metadata" / "scenarios.jsonl").read_text().splitlines()]
+            self.assertTrue(all(row["scene_artifact"]["format"] == "usd_snapshot"
+                                and row["scene_artifact"]["snapshot_id"] for row in scenario_rows))
             import json as _json
             first_scenario = _json.loads((out_dir / "metadata" / "scenarios.jsonl").read_text().splitlines()[0])
             self.assertEqual(first_scenario["camera_intrinsics_order"], ["fx", "fy", "cx", "cy"])

@@ -82,6 +82,15 @@ class TestSceneSnapshot(unittest.TestCase):
     def test_verify_accepts_unchanged_scene_and_dependencies(self) -> None:
         self.manager.verify(self._snapshot())
 
+    def test_verify_many_hashes_shared_dependencies_once(self) -> None:
+        from unittest.mock import patch
+        from syngen.scene_snapshot import sha256_file as original_sha256
+        snapshot = self._snapshot()
+        with patch("syngen.scene_snapshot.sha256_file", wraps=original_sha256) as hashed:
+            self.manager.verify_many((snapshot, snapshot))
+        # Root layer and shared mesh dependency are each read only once.
+        self.assertEqual(hashed.call_count, 2)
+
     def test_verify_rejects_modified_snapshot_metadata(self) -> None:
         from dataclasses import replace
 

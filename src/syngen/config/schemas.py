@@ -49,7 +49,7 @@ class MitsubaBackendConfig(BaseModel):
 
 class EeveeBackendConfig(BaseModel):
     blender_executable: str = "blender"
-    mask_backend: Literal["moderngl", "software", "eevee_aov"] = "moderngl"
+    mask_backend: Literal["moderngl", "software", "eevee_aov", "eevee_reference"] = "moderngl"
     mask_require_hardware: bool = True
     taa_render_samples: int = Field(64, ge=1, le=4096)
     ambient_occlusion: bool = True
@@ -71,6 +71,7 @@ class BlenderProcBackendConfig(BaseModel):
 
 class RuntimeConfig(BaseModel):
     backend: Literal["lightweight", "blenderproc", "moderngl", "mitsuba", "eevee"] = "lightweight"
+    scene_artifact_format: Literal["usd_snapshot", "scene_plan_compat"] = "usd_snapshot"
     device: Literal["auto", "cuda", "optix", "cpu"] = "auto"
     seed: int = 42
     num_images: int = Field(..., gt=0)

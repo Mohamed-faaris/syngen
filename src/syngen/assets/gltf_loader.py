@@ -48,6 +48,17 @@ class MeshPrimitive:
     uvs: Optional[np.ndarray] = None  # (N, 2) float32
     base_color_rgb: Tuple[float, float, float] = (0.95, 0.95, 0.95)
     texture_rgb: Optional[np.ndarray] = None  # (H, W, 3) uint8, decoded in sRGB
+    texture_alpha: Optional[np.ndarray] = None  # (H, W) uint8 linear alpha
+    normal_texture_rgb: Optional[np.ndarray] = None  # tangent-space normal map
+    metallic_roughness_texture_rgb: Optional[np.ndarray] = None  # glTF B=metallic, G=roughness
+    occlusion_texture_rgb: Optional[np.ndarray] = None  # glTF R channel
+    emissive_texture_rgb: Optional[np.ndarray] = None  # decoded in sRGB
+    emissive_factor: Tuple[float, float, float] = (0.0, 0.0, 0.0)
+    base_color_alpha: float = 1.0
+    alpha_mode: str = "OPAQUE"
+    alpha_cutoff: float = 0.5
+    normal_texture_scale: float = 1.0
+    occlusion_strength: float = 1.0
     roughness: float = 0.5
     metallic: float = 0.0
     # glTF sampler state. Defaults are the glTF defaults: linear filtering,
@@ -235,6 +246,39 @@ def _load_texture_image(
     return np.asarray(pil_img, dtype=np.uint8)
 
 
+def _load_texture_channel(
+    gltf: Dict[str, Any], buffers: List[bytes], base_dir: Path,
+    texture_idx: int, channel: str,
+) -> Optional[np.ndarray]:
+    """Load one channel from a glTF texture without colour-space conversion."""
+    textures = gltf.get("textures", [])
+    images = gltf.get("images", [])
+    if texture_idx < 0 or texture_idx >= len(textures):
+        return None
+    source = textures[texture_idx].get("source")
+    if source is None or source < 0 or source >= len(images):
+        return None
+    image = images[source]
+    payload = None
+    if "bufferView" in image:
+        view = gltf["bufferViews"][image["bufferView"]]
+        start = int(view.get("byteOffset", 0))
+        payload = buffers[view["buffer"]][start:start + int(view["byteLength"])]
+    elif "uri" in image:
+        uri = image["uri"]
+        payload = (base64.b64decode(uri.split(",", 1)[1]) if uri.startswith("data:")
+                   else (base_dir / uri).read_bytes())
+    if payload is None:
+        return None
+    with Image.open(io.BytesIO(payload)) as source_image:
+        if channel == "A":
+            if "A" not in source_image.getbands() and "transparency" not in source_image.info:
+                return None
+            rgba = np.asarray(source_image.convert("RGBA"), dtype=np.uint8)
+            return rgba[:, :, 3].copy()
+        return np.asarray(source_image.convert("RGB"), dtype=np.uint8).copy()
+
+
 def _node_matrix(node: Dict[str, Any]) -> np.ndarray:
     if "matrix" in node:
         return np.array(node["matrix"], dtype=np.float32).reshape((4, 4), order="F")
@@ -319,6 +363,17 @@ def _load_pure_python_gltf(path: Path) -> List[MeshPrimitive]:
 
             base_color = (0.95, 0.95, 0.95)
             texture_rgb = None
+            texture_alpha = None
+            normal_texture_rgb = None
+            metallic_roughness_texture_rgb = None
+            occlusion_texture_rgb = None
+            emissive_texture_rgb = None
+            emissive_factor = (0.0, 0.0, 0.0)
+            base_color_alpha = 1.0
+            alpha_mode = "OPAQUE"
+            alpha_cutoff = 0.5
+            normal_texture_scale = 1.0
+            occlusion_strength = 1.0
             roughness = 0.5
             metallic = 0.0
             texture_min_filter = 9729
@@ -334,11 +389,13 @@ def _load_pure_python_gltf(path: Path) -> List[MeshPrimitive]:
                 if "baseColorFactor" in pbr:
                     c = pbr["baseColorFactor"]
                     base_color = (float(c[0]), float(c[1]), float(c[2]))
+                    base_color_alpha = float(c[3]) if len(c) > 3 else 1.0
                 roughness = float(pbr.get("roughnessFactor", 0.5))
                 metallic = float(pbr.get("metallicFactor", 0.0))
                 if "baseColorTexture" in pbr:
                     tex_idx = pbr["baseColorTexture"]["index"]
                     texture_rgb = _load_texture_image(gltf, buffers, path.parent, tex_idx)
+                    texture_alpha = _load_texture_channel(gltf, buffers, path.parent, tex_idx, "A")
                     texture_defs = gltf.get("textures", [])
                     if 0 <= tex_idx < len(texture_defs):
                         sampler_idx = texture_defs[tex_idx].get("sampler")
@@ -349,6 +406,29 @@ def _load_pure_python_gltf(path: Path) -> List[MeshPrimitive]:
                             texture_mag_filter = int(sampler.get("magFilter", 9729))
                             texture_wrap_s = int(sampler.get("wrapS", 10497))
                             texture_wrap_t = int(sampler.get("wrapT", 10497))
+                mr_info = pbr.get("metallicRoughnessTexture")
+                if mr_info:
+                    metallic_roughness_texture_rgb = _load_texture_image(
+                        gltf, buffers, path.parent, int(mr_info["index"]))
+                normal_info = material.get("normalTexture")
+                if normal_info:
+                    normal_texture_rgb = _load_texture_image(
+                        gltf, buffers, path.parent, int(normal_info["index"]))
+                    normal_texture_scale = float(normal_info.get("scale", 1.0))
+                occlusion_info = material.get("occlusionTexture")
+                if occlusion_info:
+                    occlusion_texture_rgb = _load_texture_image(
+                        gltf, buffers, path.parent, int(occlusion_info["index"]))
+                    occlusion_strength = float(occlusion_info.get("strength", 1.0))
+                if "emissiveFactor" in material:
+                    emissive_factor = tuple(float(v) for v in material["emissiveFactor"][:3])
+                emissive_info = material.get("emissiveTexture")
+                if emissive_info:
+                    emissive_texture_rgb = _load_texture_image(
+                        gltf, buffers, path.parent, int(emissive_info["index"]))
+                alpha_mode = str(material.get("alphaMode", "OPAQUE")).upper()
+                alpha_cutoff = float(material.get("alphaCutoff", 0.5))
+                double_sided = bool(material.get("doubleSided", False))
 
             primitives.append(
                 MeshPrimitive(
@@ -358,6 +438,17 @@ def _load_pure_python_gltf(path: Path) -> List[MeshPrimitive]:
                     uvs=uvs,
                     base_color_rgb=base_color,
                     texture_rgb=texture_rgb,
+                    texture_alpha=texture_alpha,
+                    normal_texture_rgb=normal_texture_rgb,
+                    metallic_roughness_texture_rgb=metallic_roughness_texture_rgb,
+                    occlusion_texture_rgb=occlusion_texture_rgb,
+                    emissive_texture_rgb=emissive_texture_rgb,
+                    emissive_factor=emissive_factor,
+                    base_color_alpha=base_color_alpha,
+                    alpha_mode=alpha_mode,
+                    alpha_cutoff=alpha_cutoff,
+                    normal_texture_scale=normal_texture_scale,
+                    occlusion_strength=occlusion_strength,
                     roughness=roughness,
                     metallic=metallic,
                     texture_min_filter=texture_min_filter,

@@ -455,9 +455,25 @@ def setup_camera(camera_spec, width, height):
     quat = quat @ mathutils.Quaternion((0.0, 0.0, 1.0), roll)
     obj.rotation_euler = quat.to_euler()
     data.type = "PERSP"
-    data.sensor_fit = "VERTICAL"
-    data.sensor_height = 36.0
-    data.lens = 18.0 / math.tan(math.radians(float(camera_spec["fov_deg"])) * 0.5)
+    calibrated = all(camera_spec.get(key) is not None for key in ("fx", "fy", "cx", "cy"))
+    if calibrated:
+        sx = float(width) / float(camera_spec["calibration_width"])
+        sy = float(height) / float(camera_spec["calibration_height"])
+        fx = float(camera_spec["fx"]) * sx
+        fy = float(camera_spec["fy"]) * sy
+        cx = float(camera_spec["cx"]) * sx
+        cy = float(camera_spec["cy"]) * sy
+        data.sensor_fit = "HORIZONTAL"
+        data.sensor_width = 36.0
+        data.lens = fx * data.sensor_width / float(width)
+        data.shift_x = (cx - width * 0.5) / float(width)
+        data.shift_y = (height * 0.5 - cy) / float(height)
+        bpy.context.scene.render.pixel_aspect_x = 1.0
+        bpy.context.scene.render.pixel_aspect_y = fx / max(fy, 1e-8)
+    else:
+        data.sensor_fit = "VERTICAL"
+        data.sensor_height = 36.0
+        data.lens = 18.0 / math.tan(math.radians(float(camera_spec["fov_deg"])) * 0.5)
     data.clip_start = 0.02
     data.clip_end = 100.0
     bpy.context.scene.camera = obj

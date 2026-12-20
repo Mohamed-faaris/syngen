@@ -6,6 +6,7 @@ independent and can be reused in any environment.
 from __future__ import annotations
 
 from typing import Any, Callable, Dict, Iterable, List, Sequence, Tuple
+from importlib import metadata
 
 
 _FIXTURE_BUILDERS: Dict[str, Callable[[Dict[str, Any]], List[Dict[str, Any]]]] = {}
@@ -21,6 +22,27 @@ def register_environment_fixture(kind: str, builder: Callable[[Dict[str, Any]], 
     if not callable(builder):
         raise TypeError("Fixture builder must be callable")
     _FIXTURE_BUILDERS[key] = builder
+
+
+def discover_environment_fixtures(group: str = "syngen.environment_fixtures") -> Tuple[str, ...]:
+    """Load installed fixture builders from Python package entry points.
+
+    Each entry point must resolve to a callable accepting one fixture mapping
+    and returning a list of normalized geometry-part mappings.
+    """
+    try:
+        entries = metadata.entry_points(group=group)
+    except TypeError:  # Python 3.9 compatibility
+        entries = metadata.entry_points().get(group, ())
+    loaded = []
+    for entry in entries:
+        builder = entry.load()
+        if not callable(builder):
+            raise TypeError("Fixture entry point {} is not callable".format(entry.name))
+        if entry.name not in _FIXTURE_BUILDERS:
+            register_environment_fixture(entry.name, builder)
+            loaded.append(entry.name)
+    return tuple(loaded)
 
 
 def _part(name: str, center: Sequence[float], size: Sequence[float],

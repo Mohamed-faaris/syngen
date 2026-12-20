@@ -51,4 +51,10 @@ def dataset_spec_from_pipeline_config(cfg: PipelineConfig) -> DatasetSpec:
         output_formats=tuple(formats),
         split_ratios=(float(cfg.runtime.splits.train), float(cfg.runtime.splits.val), float(cfg.runtime.splits.test)),
         seed=int(cfg.runtime.seed),
+        camera_calibration=(
+            {"fx": float(cfg.camera_calibration.fx), "fy": float(cfg.camera_calibration.fy),
+             "cx": float(cfg.camera_calibration.cx), "cy": float(cfg.camera_calibration.cy),
+             "width": int(cfg.camera_calibration.width), "height": int(cfg.camera_calibration.height)}
+            if cfg.camera_calibration else {}
+        ),
     )

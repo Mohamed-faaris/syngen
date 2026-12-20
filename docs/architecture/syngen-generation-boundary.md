@@ -32,10 +32,20 @@ The current transport is in-process. `GenerationRequest` and `GenerationResult` 
 
 ## Export behavior
 
-- COCO stores instance annotations and all extracted external contours when polygon export is enabled.
-- YOLO output is instance-segmentation polygon format, not detection bounding-box format. The standard YOLO row is a single polygon ring; SynGen currently uses the largest visible external contour for each instance. COCO remains the lossless polygon representation for multiple disconnected visible components.
+- COCO defaults to exact uncompressed RLE instance masks, preserving holes, disconnected components and pixel boundaries. Optional polygon mode is available for vector-only consumers.
+- YOLO output is instance-segmentation polygon format, not detection bounding-box format. The standard YOLO row is a single polygon ring; SynGen currently uses the largest visible external contour for each instance.
 - Internal ground truth remains renderer-independent. Export formats are adapters.
 
 ## Migration compatibility
 
 The existing PipelineConfig remains supported. `dataset_spec_from_pipeline_config` provides a normalized DatasetSpec view while legacy environment presets and ScenePlan placement continue to operate. Current renderers are accessed through the Render Engine legacy adapter. These bridges should be removed only after replacement implementations have equivalent coverage and tests.
+
+
+### COCO segmentation encoding
+
+COCO annotations default to uncompressed column-major RLE. This preserves the
+exact generated instance mask, including holes and thin structures, without
+requiring pycocotools during generation. Set `annotations.coco.segmentation_mode:
+polygon` only when a downstream consumer explicitly requires polygon contours;
+polygon simplification can change the reconstructed mask boundary. YOLO
+segmentation labels remain polygon-based as required by that format.

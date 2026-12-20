@@ -334,3 +334,18 @@ Quality control verifies generated images and annotations only. It does not eval
 ### Extending environment fixtures
 
 Environment layout identifiers and fixture `kind` values are open strings rather than closed enums. A Python integration can register a custom fixture builder with `syngen.environments.room_builder.register_environment_fixture(kind, builder)`. The builder receives the fixture dictionary and returns the environment geometry parts. Built-in fixture kinds remain available.
+
+
+### Camera calibration and extension plugins
+
+Optional camera calibration can be supplied in the pipeline YAML using
+`camera_calibration: {fx, fy, cx, cy, width, height}`. Intrinsics are scaled
+to the output resolution and exported with each scene's metadata. FOV-based
+randomized cameras remain the default when calibration is omitted.
+
+Renderer plugins can be installed as Python entry points in the
+`syngen.renderers` group and discovered through `RenderPluginRegistry.discover()`.
+Environment fixture builders use the `syngen.environment_fixtures` entry-point
+group and `discover_environment_fixtures()`. Scene-generation strategies use
+`syngen.scene_generators` and `SceneGeneratorRegistry.discover()`. See
+`docs/architecture/rendering-backend-design.md` for the plugin contract.

@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 from typing import Dict, Iterable, Optional
+from importlib import metadata
+import inspect
 
 from .contracts import EngineDescriptor, RenderPass
 
@@ -36,7 +38,11 @@ class EngineRegistry:
 
 
 class RenderPluginRegistry:
-    """Registry of plugin factories, separate from the legacy backend registry."""
+    """Registry of plugin factories, separate from the legacy backend registry.
+
+    Third-party distributions may expose plugin instances (or zero-argument
+    factories returning instances) through ``syngen.renderers`` entry points.
+    """
 
     def __init__(self):
         self._plugins = {}
@@ -56,3 +62,24 @@ class RenderPluginRegistry:
 
     def descriptors(self):
         return tuple(self._plugins[name].descriptor for name in sorted(self._plugins))
+
+    def discover(self, group: str = "syngen.renderers"):
+        """Load installed renderer plugins from Python package entry points.
+
+        Returns the names newly registered. Import and contract failures are
+        surfaced instead of silently hiding a broken third-party plugin.
+        """
+        try:
+            entries = metadata.entry_points(group=group)
+        except TypeError:  # Python 3.9 compatibility
+            entries = metadata.entry_points().get(group, ())
+        loaded = []
+        for entry in entries:
+            candidate = entry.load()
+            plugin = candidate() if inspect.isclass(candidate) or (callable(candidate) and not hasattr(candidate, "descriptor")) else candidate
+            if not hasattr(plugin, "descriptor") or not callable(getattr(plugin, "create_adapter", None)):
+                raise TypeError("Entry point {} must provide descriptor and create_adapter()".format(entry.name))
+            if plugin.descriptor.name not in self._plugins:
+                self.register(plugin)
+                loaded.append(plugin.descriptor.name)
+        return tuple(loaded)

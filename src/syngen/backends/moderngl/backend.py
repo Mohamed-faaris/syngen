@@ -208,9 +208,7 @@ void main() { }
 
 def _projection_matrix(camera, width: int, height: int, near: float, far: float) -> np.ndarray:
     """Build an OpenGL projection matrix matching the software renderer's centered FOV camera."""
-    fy = 0.5 * height / np.tan(np.deg2rad(camera.fov_deg) * 0.5)
-    fx = fy
-    cx, cy = width * 0.5, height * 0.5
+    fx, fy, cx, cy = camera.intrinsics(width, height)
     projection = np.zeros((4, 4), dtype=np.float32)
     projection[0, 0] = 2.0 * fx / width
     projection[0, 2] = 1.0 - 2.0 * cx / width

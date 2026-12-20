@@ -32,6 +32,7 @@ class TestPipelineEndToEnd(unittest.TestCase):
                     "runtime.num_images=6",
                     "runtime.resolution.width=480",
                     "runtime.resolution.height=320",
+                    "camera_calibration={fx: 410.0, fy: 405.0, cx: 239.5, cy: 159.5, width: 480, height: 320}",
                     f"output_dir={out_dir}",
                 ],
             )
@@ -53,9 +54,21 @@ class TestPipelineEndToEnd(unittest.TestCase):
             self.assertTrue((out_dir / "assets.json").exists())
             self.assertTrue((out_dir / "metadata" / "scenarios.jsonl").exists())
             self.assertTrue((out_dir / "metadata" / "render_runs.jsonl").exists())
+            import json as _json
+            first_scenario = _json.loads((out_dir / "metadata" / "scenarios.jsonl").read_text().splitlines()[0])
+            self.assertEqual(first_scenario["camera_intrinsics_order"], ["fx", "fy", "cx", "cy"])
+            self.assertAlmostEqual(first_scenario["camera_intrinsics_px"][0], 410.0)
             coco_train = json.loads((out_dir / "annotations" / "instances_train.json").read_text())
             self.assertIn("annotations", coco_train)
             self.assertGreater(len(coco_train["annotations"]), 0)
+            import importlib.util
+            if importlib.util.find_spec("pycocotools") is not None:
+                from pycocotools.coco import COCO
+                coco_api = COCO(str(out_dir / "annotations" / "instances_train.json"))
+                for ann in coco_api.dataset["annotations"]:
+                    decoded = coco_api.annToMask(ann)
+                    self.assertEqual(int(decoded.sum()), int(ann["area"]))
+                    self.assertEqual(decoded.ndim, 2)
             label_files = list((out_dir / "labels").rglob("*.txt"))
             polygon_lines = [line for path in label_files for line in path.read_text().splitlines() if line.strip()]
             self.assertTrue(polygon_lines)

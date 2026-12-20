@@ -40,7 +40,8 @@ class PyRenderBackendRenderer:
         )
         scene = pyrender.Scene(bg_color=bg, ambient_light=amb)
 
-        camera = pyrender.PerspectiveCamera(yfov=math.radians(plan.camera.fov_deg), aspectRatio=w / h)
+        fx, fy, cx, cy = plan.camera.intrinsics(w, h)
+        camera = pyrender.IntrinsicsCamera(fx=fx, fy=fy, cx=cx, cy=cy)
         scene.add(camera, pose=c2w_gl)
 
         shadow_key_added = False

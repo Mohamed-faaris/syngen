@@ -165,6 +165,7 @@ def load_pipeline_config(
         "randomization": rand_raw,
         "annotations": ann_raw,
         "environments": env_entries,
+        "camera_calibration": master.get("camera_calibration"),
     }
 
     if overrides:
@@ -192,4 +193,5 @@ def load_pipeline_config(
             )
             for e in assembled["environments"]
         ],
+        camera_calibration=assembled.get("camera_calibration"),
     )

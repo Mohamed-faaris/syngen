@@ -65,3 +65,19 @@ class TestInstanceGenerationContracts(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestCOCORLE(unittest.TestCase):
+    def test_uncompressed_rle_round_trips_exact_mask(self):
+        import importlib.util
+        import numpy as np
+        from syngen.annotations.exporters import _encode_uncompressed_rle
+        mask = np.zeros((17, 23), dtype=np.uint8)
+        mask[2:9, 3:12] = 1
+        mask[5:7, 6:8] = 0
+        encoded = _encode_uncompressed_rle(mask)
+        self.assertEqual(encoded["size"], [17, 23])
+        if importlib.util.find_spec("pycocotools") is not None:
+            from pycocotools import mask as mask_utils
+            decoded = mask_utils.decode(mask_utils.frPyObjects(encoded, 17, 23))
+            self.assertTrue(np.array_equal(decoded, mask))

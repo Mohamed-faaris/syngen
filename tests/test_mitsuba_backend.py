@@ -16,6 +16,26 @@ ROOT = Path(__file__).resolve().parents[1]
 
 @unittest.skipUnless(importlib.util.find_spec("mitsuba"), "Mitsuba optional dependency is not installed")
 class TestMitsubaBackend(unittest.TestCase):
+
+    def test_anisotropic_calibration_is_rejected(self):
+        cfg = load_pipeline_config(ROOT / "configs" / "pipeline.yaml", overrides=[
+            "runtime.backend=mitsuba", "runtime.mitsuba.variant=llvm_ad_rgb",
+            "runtime.resolution.width=96", "runtime.resolution.height=72",
+        ])
+        from syngen.backends.mitsuba.backend import MitsubaBackend
+        from syngen.placement.layout import CameraPose
+        backend = MitsubaBackend(cfg, {}, {})
+        try:
+            camera = CameraPose((0, 2, 1), (0, 0, 0), 60, 0,
+                                fx=80, fy=75, cx=48, cy=36,
+                                calibration_width=96, calibration_height=72)
+            plan = ScenePlan(0, "test", 1, "camera", ShelfSceneGeometry("empty", [], [], 1, 1, .5),
+                             SceneLighting(5000, (.8, .8, .8), .1, []), camera=camera)
+            with self.assertRaisesRegex(ValueError, "requires fx and fy to match"):
+                backend._base_scene(plan, [], Path("/tmp"), mask=True)
+        finally:
+            backend.close()
+
     def test_llvm_path_render_and_instance_mask(self):
         cfg = load_pipeline_config(
             ROOT / "configs" / "pipeline.yaml",
@@ -52,6 +72,8 @@ class TestMitsubaBackend(unittest.TestCase):
                 look_at=(0.0, 0.0, 0.27),
                 fov_deg=58.0,
                 roll_deg=0.0,
+                fx=72.0, fy=72.0, cx=49.0, cy=35.0,
+                calibration_width=96, calibration_height=72,
             ),
         )
         backend = MitsubaBackend(cfg, {}, {})

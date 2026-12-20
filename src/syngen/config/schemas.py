@@ -340,6 +340,9 @@ class AnnotationFilteringConfig(BaseModel):
 
 
 class CocoExportConfig(BaseModel):
+    # RLE preserves exact pixels, holes and thin structures. Polygon export is
+    # retained for consumers that explicitly require vector contours.
+    segmentation_mode: Literal["rle", "polygon"] = "rle"
     include_polygons: bool = True
     polygon_simplify_epsilon: float = Field(1.5, ge=0.0)
 
@@ -364,6 +367,28 @@ class AnnotationsConfig(BaseModel):
     qc_overlays: QCOverlayConfig = Field(default_factory=QCOverlayConfig)
 
 
+class CameraCalibrationConfig(BaseModel):
+    """Pinhole camera intrinsics at a declared calibration resolution."""
+    width: int = Field(..., gt=0)
+    height: int = Field(..., gt=0)
+    fx: float = Field(..., gt=0.0)
+    fy: float = Field(..., gt=0.0)
+    cx: float = Field(..., ge=0.0)
+    cy: float = Field(..., ge=0.0)
+
+    @validator("cx")
+    def _cx_within_image(cls, value: float, values: dict) -> float:
+        if "width" in values and value > values["width"]:
+            raise ValueError("cx must not exceed calibration width")
+        return value
+
+    @validator("cy")
+    def _cy_within_image(cls, value: float, values: dict) -> float:
+        if "height" in values and value > values["height"]:
+            raise ValueError("cy must not exceed calibration height")
+        return value
+
+
 class PipelineConfig(BaseModel):
     project_name: str
     output_dir: str
@@ -373,6 +398,7 @@ class PipelineConfig(BaseModel):
     randomization: RandomizationConfig
     annotations: AnnotationsConfig
     environments: List[WeightedEnvironmentConfig] = Field(..., min_items=1)
+    camera_calibration: Optional[CameraCalibrationConfig] = None
 
     def class_map(self) -> Dict[int, str]:
         return {m.class_id: m.name for m in self.models.target_models}

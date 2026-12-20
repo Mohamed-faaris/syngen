@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 from typing import Dict
+from importlib import metadata
+import inspect
 
 from syngen.assets.gltf_loader import LoadedMesh
 from syngen.config.schemas import EnvironmentPresetConfig, PipelineConfig
@@ -63,3 +65,20 @@ class SceneGeneratorRegistry:
 
     def names(self):
         return tuple(sorted(self._plugins))
+
+    def discover(self, group: str = "syngen.scene_generators"):
+        """Discover installed scene-generator plugins from Python entry points."""
+        try:
+            entries = metadata.entry_points(group=group)
+        except TypeError:  # Python 3.9 compatibility
+            entries = metadata.entry_points().get(group, ())
+        loaded = []
+        for entry in entries:
+            candidate = entry.load()
+            plugin = candidate() if inspect.isclass(candidate) or (callable(candidate) and not hasattr(candidate, "generate")) else candidate
+            if not hasattr(plugin, "name") or not callable(getattr(plugin, "generate", None)):
+                raise TypeError("Entry point {} must provide name and generate()".format(entry.name))
+            if plugin.name not in self._plugins:
+                self.register(plugin)
+                loaded.append(plugin.name)
+        return tuple(loaded)

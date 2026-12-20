@@ -374,3 +374,69 @@ The repository now contains two logical application boundaries:
 - The full pipeline suite was not run in the system Python because Pydantic is
   absent from that interpreter. Use the project environment with the declared
   dependencies before merging.
+
+
+## Calibrated camera intrinsics and plugin discovery
+
+`CameraPose` accepts optional pinhole intrinsics (`fx`, `fy`, `cx`, `cy`) and
+its calibration resolution (`calibration_width`, `calibration_height`). When
+provided, these values take precedence over randomized FOV and are scaled
+independently in X/Y to the requested render resolution. Partial calibration
+is rejected. The software rasterizer, ModernGL projection and PyRender camera consume the
+same scaled intrinsic matrix and have been exercised on the Orin target.
+Eevee has a sensor/pixel-aspect camera path and passed a render smoke test, but
+its calibrated projection still needs independent reprojection validation.
+The BlenderProc worker accepts calibrated intrinsics, but end-to-end validation
+is blocked by the cached BlenderProc/Blender version mismatch on this device.
+Scene metadata records both the source calibration and effective per-frame
+intrinsics. Mitsuba rejects anisotropic intrinsics rather than silently
+producing inconsistent masks.
+
+A pipeline may provide calibration at the top level:
+
+```yaml
+camera_calibration:
+  fx: 1083.69
+  fy: 1048.12
+  cx: 640.0
+  cy: 360.0
+  width: 1280
+  height: 720
+```
+
+Replace these illustrative values with the calibration for the actual camera.
+Mitsuba's perspective sensor uses one focal scale and normalized
+principal-point offsets; independent `fx` and `fy` cannot both be represented
+exactly. The adapter rejects anisotropic calibration (more than 0.1% mismatch)
+instead of silently emitting geometrically inconsistent masks. Blender's calibrated path uses sensor/pixel-aspect
+settings. Lens distortion is not modeled by the current renderers; the matrix
+describes an ideal pinhole camera. If distortion-aware training data is required, apply
+an explicitly configured image-space distortion stage and transform masks with
+the identical remap.
+
+Third-party renderer distributions can register an entry point in the
+`syngen.renderers` group. Its target must be a plugin instance or a zero-arg
+factory returning an object with `descriptor` and `create_adapter(config)`.
+Call `RenderPluginRegistry.discover()` to load installed plugins. Environment
+fixture packages can register callable builders in the
+`syngen.environment_fixtures` entry-point group; call
+`discover_environment_fixtures()` before generating scenes that use them.
+Scene-generator strategies can use the `syngen.scene_generators` entry-point
+group and `SceneGeneratorRegistry.discover()`.
+
+USD compilation now writes UV primvars and external PNG base-color textures
+for textured primitives. Texture files are content-addressed beside the USD
+layer and are included by OpenUSD dependency enumeration when snapshots are
+created. The compiler rejects missing UVs and invalid texture arrays rather
+than silently dropping texture data.
+
+
+### Eevee instance-mask caveat
+
+The default Eevee configuration uses the ModernGL integer-mask renderer, not
+Blender's experimental AOV mask path. On the Orin test scene, ModernGL masks
+matched the software reference at IoU 0.9999. The opt-in `eevee_aov` path was
+also exercised but did not meet the same alignment threshold on a controlled
+procedural-scene check. Do not use `eevee_aov` for training datasets until its
+pixel alignment is repaired and regression-tested; keep
+`runtime.eevee.mask_backend: moderngl` for reliable instance IDs.

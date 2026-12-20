@@ -43,6 +43,35 @@ class CameraPose:
     look_at: Tuple[float, float, float]
     fov_deg: float
     roll_deg: float
+    # Optional calibrated pinhole intrinsics, expressed in pixels at the
+    # calibration resolution. When present they take precedence over FOV.
+    fx: Optional[float] = None
+    fy: Optional[float] = None
+    cx: Optional[float] = None
+    cy: Optional[float] = None
+    calibration_width: Optional[int] = None
+    calibration_height: Optional[int] = None
+
+    def intrinsics(self, width: int, height: int) -> Tuple[float, float, float, float]:
+        """Return (fx, fy, cx, cy) scaled to the requested output resolution."""
+        calibrated = (self.fx, self.fy, self.cx, self.cy)
+        if any(value is not None for value in calibrated):
+            if any(value is None for value in calibrated):
+                raise ValueError("Camera calibration requires fx, fy, cx and cy")
+            if not self.calibration_width or not self.calibration_height:
+                raise ValueError("Camera calibration requires calibration_width and calibration_height")
+            if int(self.calibration_width) <= 0 or int(self.calibration_height) <= 0:
+                raise ValueError("Camera calibration dimensions must be positive")
+            if min(float(self.fx), float(self.fy)) <= 0:
+                raise ValueError("Camera focal lengths must be positive")
+            if float(self.cx) > float(self.calibration_width) or float(self.cy) > float(self.calibration_height):
+                raise ValueError("Camera principal point must lie within the calibration image")
+            sx = float(width) / float(self.calibration_width)
+            sy = float(height) / float(self.calibration_height)
+            return (float(self.fx) * sx, float(self.fy) * sy,
+                    float(self.cx) * sx, float(self.cy) * sy)
+        fy = 0.5 * float(height) / math.tan(math.radians(float(self.fov_deg)) * 0.5)
+        return (fy, fy, float(width) * 0.5, float(height) * 0.5)
 
 
 @dataclass
@@ -421,6 +450,12 @@ def plan_scene(
         look_at=(float(look_at[0]), float(look_at[1]), float(look_at[2])),
         fov_deg=float(rng.uniform(*cam_cfg.fov_deg_range)),
         roll_deg=float(rng.uniform(*cam_cfg.roll_deg_range)),
+        fx=(cfg.camera_calibration.fx if cfg.camera_calibration else None),
+        fy=(cfg.camera_calibration.fy if cfg.camera_calibration else None),
+        cx=(cfg.camera_calibration.cx if cfg.camera_calibration else None),
+        cy=(cfg.camera_calibration.cy if cfg.camera_calibration else None),
+        calibration_width=(cfg.camera_calibration.width if cfg.camera_calibration else None),
+        calibration_height=(cfg.camera_calibration.height if cfg.camera_calibration else None),
     )
 
     room_config["geometry_parts"] = build_environment_geometry(room_config)

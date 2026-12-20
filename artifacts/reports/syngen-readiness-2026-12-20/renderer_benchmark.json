@@ -1,0 +1,147 @@
+{
+  "device": "Linux-5.15.148-tegra-aarch64-with-glibc2.35",
+  "machine": "aarch64",
+  "python": "3.11.18",
+  "resolution": {
+    "width": 480,
+    "height": 320
+  },
+  "scene_count": 10,
+  "warmup_scenes_excluded": 2,
+  "seed_start": 1337,
+  "zero_roll": false,
+  "square_intrinsics": false,
+  "asset": "/home/darsipro/local-code-twin/syngen/artifacts/reports/syngen-readiness-2026-12-20/benchmark_textured_box.glb",
+  "notes": [
+    "Same deterministic ScenePlans and textured GLB were used for all backends.",
+    "First two scenes per backend were warm-up and excluded from timing.",
+    "Instance-mask IoU is measured against the software rasterizer output.",
+    "Mitsuba benchmark uses LLVM CPU variant; CUDA/OptiX availability is tested separately.",
+    "Eevee uses the cached Blender executable when available; its timing includes full worker startup.",
+    "BlenderProc is not included in this benchmark run."
+  ],
+  "results": [
+    {
+      "backend": "software",
+      "effective_backend": "software",
+      "samples": 8,
+      "total_seconds": 1.1644,
+      "mean_seconds_per_image": 0.1456,
+      "median_seconds_per_image": 0.1334,
+      "p95_seconds_per_image": 0.2235,
+      "images_per_second": 6.87,
+      "mean_instance_mask_iou_vs_software": 1.0,
+      "min_instance_mask_iou_vs_software": 1.0,
+      "renderer_info": {},
+      "per_scene_mask_iou": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "backend": "pyrender_egl",
+      "effective_backend": "pyrender",
+      "samples": 8,
+      "total_seconds": 1.1095,
+      "mean_seconds_per_image": 0.1387,
+      "median_seconds_per_image": 0.1231,
+      "p95_seconds_per_image": 0.2231,
+      "images_per_second": 7.21,
+      "mean_instance_mask_iou_vs_software": 1.0,
+      "min_instance_mask_iou_vs_software": 1.0,
+      "renderer_info": {},
+      "per_scene_mask_iou": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "backend": "moderngl",
+      "effective_backend": "moderngl",
+      "samples": 8,
+      "total_seconds": 0.2978,
+      "mean_seconds_per_image": 0.0372,
+      "median_seconds_per_image": 0.0349,
+      "p95_seconds_per_image": 0.0503,
+      "images_per_second": 26.862,
+      "mean_instance_mask_iou_vs_software": 0.99992,
+      "min_instance_mask_iou_vs_software": 0.99986,
+      "renderer_info": {
+        "vendor": "NVIDIA Corporation",
+        "renderer": "NVIDIA Tegra Orin (nvgpu)/integrated",
+        "version": "3.3.0 NVIDIA 540.4.0"
+      },
+      "per_scene_mask_iou": [
+        0.99987,
+        0.99991,
+        0.99986,
+        0.99994,
+        1.0,
+        0.99993,
+        0.99992,
+        0.99991
+      ]
+    },
+    {
+      "backend": "mitsuba_llvm",
+      "effective_backend": "mitsuba_llvm",
+      "samples": 8,
+      "total_seconds": 7.7898,
+      "mean_seconds_per_image": 0.9737,
+      "median_seconds_per_image": 0.8152,
+      "p95_seconds_per_image": 1.5752,
+      "images_per_second": 1.027,
+      "mean_instance_mask_iou_vs_software": 0.99019,
+      "min_instance_mask_iou_vs_software": 0.98461,
+      "renderer_info": {},
+      "per_scene_mask_iou": [
+        0.98987,
+        0.98461,
+        0.99499,
+        0.99591,
+        0.9857,
+        0.99016,
+        0.98677,
+        0.99353
+      ]
+    },
+    {
+      "backend": "eevee_blender3",
+      "effective_backend": "eevee_blender3",
+      "samples": 10,
+      "total_seconds": 7.6635,
+      "mean_seconds_per_image": 0.7663,
+      "median_seconds_per_image": null,
+      "p95_seconds_per_image": null,
+      "images_per_second": 1.305,
+      "mean_instance_mask_iou_vs_software": 0.99993,
+      "min_instance_mask_iou_vs_software": 0.99986,
+      "timing_scope": "full batch including worker startup",
+      "renderer_info": {},
+      "per_scene_mask_iou": [
+        0.99995,
+        1.0,
+        0.99987,
+        0.99991,
+        0.99986,
+        0.99994,
+        1.0,
+        0.99993,
+        0.99992,
+        0.99991
+      ]
+    }
+  ]
+}

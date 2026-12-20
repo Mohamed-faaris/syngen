@@ -328,9 +328,17 @@ def _render_scene(scene_spec: dict, manifest: dict, out_dir: Path) -> None:
     # 4. Setup robot arm wrist camera
     cam = scene_spec["camera"]
     res = manifest["resolution"]
-    fov_rad = math.radians(float(cam["fov_deg"]))
-    fy = 0.5 * res["height"] / math.tan(fov_rad * 0.5)
-    K = np.array([[fy, 0.0, res["width"] * 0.5], [0.0, fy, res["height"] * 0.5], [0.0, 0.0, 1.0]])
+    calibrated = all(cam.get(key) is not None for key in ("fx", "fy", "cx", "cy"))
+    if calibrated:
+        sx = float(res["width"]) / float(cam["calibration_width"])
+        sy = float(res["height"]) / float(cam["calibration_height"])
+        fx, fy = float(cam["fx"]) * sx, float(cam["fy"]) * sy
+        cx, cy = float(cam["cx"]) * sx, float(cam["cy"]) * sy
+    else:
+        fov_rad = math.radians(float(cam["fov_deg"]))
+        fy = 0.5 * res["height"] / math.tan(fov_rad * 0.5)
+        fx, cx, cy = fy, res["width"] * 0.5, res["height"] * 0.5
+    K = np.array([[fx, 0.0, cx], [0.0, fy, cy], [0.0, 0.0, 1.0]])
     bproc.camera.set_intrinsics_from_K_matrix(K, res["width"], res["height"])
 
     rot = bproc.camera.rotation_from_forward_vec(

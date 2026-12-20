@@ -1,0 +1,6 @@
+backend,effective_backend,samples,total_seconds,mean_seconds_per_image,median_seconds_per_image,p95_seconds_per_image,images_per_second,mean_instance_mask_iou_vs_software,min_instance_mask_iou_vs_software
+software,software,8,1.1644,0.1456,0.1334,0.2235,6.87,1.0,1.0
+pyrender_egl,pyrender,8,1.1095,0.1387,0.1231,0.2231,7.21,1.0,1.0
+moderngl,moderngl,8,0.2978,0.0372,0.0349,0.0503,26.862,0.99992,0.99986
+mitsuba_llvm,mitsuba_llvm,8,7.7898,0.9737,0.8152,1.5752,1.027,0.99019,0.98461
+eevee_blender3,eevee_blender3,10,7.6635,0.7663,,,1.305,0.99993,0.99986

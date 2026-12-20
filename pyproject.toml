@@ -41,5 +41,11 @@ dev = [
 [project.scripts]
 syngen = "syngen.cli:main"
 
+# Third-party renderer packages can register a class or zero-argument factory
+# implementing RenderPlugin through this entry-point group:
+# [project.entry-points."syngen.renderers"]
+# my_renderer = "my_package.plugin:MyRendererPlugin"
+# Environment fixture packages expose builders through syngen.environment_fixtures.
+
 [tool.setuptools.packages.find]
 where = ["src"]

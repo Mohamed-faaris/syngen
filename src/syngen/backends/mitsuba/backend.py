@@ -184,15 +184,48 @@ class MitsubaBackend(RenderBackend):
         width = int(self.cfg.runtime.resolution.width)
         height = int(self.cfg.runtime.resolution.height)
         camera = plan.camera
+        # Match the shared camera convention, including randomized wrist-camera roll.
+        position = np.asarray(camera.position, dtype=np.float64)
+        target = np.asarray(camera.look_at, dtype=np.float64)
+        forward = target - position
+        forward /= max(float(np.linalg.norm(forward)), 1e-12)
+        world_up = np.asarray([0.0, 0.0, 1.0], dtype=np.float64)
+        right = np.cross(forward, world_up)
+        if np.linalg.norm(right) < 1e-8:
+            right = np.asarray([1.0, 0.0, 0.0], dtype=np.float64)
+        right /= max(float(np.linalg.norm(right)), 1e-12)
+        up = np.cross(right, forward)
+        up /= max(float(np.linalg.norm(up)), 1e-12)
+        roll = np.deg2rad(float(camera.roll_deg))
+        cr, sr = np.cos(roll), np.sin(roll)
+        up = -right * sr + up * cr
         to_world = mi.ScalarTransform4f.look_at(
-            origin=[float(v) for v in camera.position],
-            target=[float(v) for v in camera.look_at],
-            up=[0.0, 0.0, 1.0],
+            origin=position.tolist(),
+            target=target.tolist(),
+            up=up.tolist(),
         )
         sampler_count = 1 if mask else self.sample_count
+        calibrated = any(value is not None for value in (camera.fx, camera.fy, camera.cx, camera.cy))
+        if calibrated:
+            fx, fy, cx, cy = camera.intrinsics(width, height)
+            # Mitsuba's perspective sensor exposes one focal scale. Refuse an
+            # anisotropic calibration instead of silently generating shifted masks.
+            if abs(fx - fy) / max(fx, fy) > 1e-3:
+                raise ValueError(
+                    "Mitsuba perspective sensor requires fx and fy to match within 0.1%; "
+                    "use ModernGL, PyRender, software or Blender for anisotropic intrinsics"
+                )
+            sensor_projection = {
+                "fov": float(np.degrees(2.0 * np.arctan(width / (2.0 * fx)))),
+                "fov_axis": "x",
+                "principal_point_offset_x": float(2.0 * (cx - width * 0.5) / width),
+                "principal_point_offset_y": float(2.0 * (height * 0.5 - cy) / height),
+            }
+        else:
+            sensor_projection = {"fov": float(camera.fov_deg)}
         sensor = {
             "type": "perspective",
-            "fov": float(camera.fov_deg),
+            **sensor_projection,
             "to_world": to_world,
             "sampler": {
                 "type": "independent",

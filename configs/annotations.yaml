@@ -12,7 +12,8 @@ filtering:
   clip_boxes_to_image: true
 
 coco:
-  include_polygons: true               # Export contour polygons in COCO JSON
+  segmentation_mode: rle               # Exact pixel masks; use polygon only for vector-only consumers
+  include_polygons: true               # Retained for compatibility when segmentation_mode=polygon
   polygon_simplify_epsilon: 1.5
 
 masks:

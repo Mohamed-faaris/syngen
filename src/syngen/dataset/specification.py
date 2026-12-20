@@ -82,6 +82,7 @@ class DatasetSpec:
     output_formats: Tuple[str, ...] = ("coco", "yolo")
     split_ratios: Tuple[float, float, float] = (0.8, 0.1, 0.1)
     seed: int = 42
+    camera_calibration: Mapping[str, float] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         if not self.name.strip():
@@ -101,6 +102,14 @@ class DatasetSpec:
             raise ValueError("At least one dataset output format is required")
         if any(value < 0.0 for value in self.split_ratios) or abs(sum(self.split_ratios) - 1.0) > 1e-6:
             raise ValueError("Dataset split ratios must be non-negative and sum to 1")
+        if self.camera_calibration:
+            required = {"fx", "fy", "cx", "cy", "width", "height"}
+            if set(self.camera_calibration) != required:
+                raise ValueError("Camera calibration must contain fx, fy, cx, cy, width and height")
+            if min(self.camera_calibration["fx"], self.camera_calibration["fy"]) <= 0:
+                raise ValueError("Camera focal lengths must be positive")
+            if min(self.camera_calibration["width"], self.camera_calibration["height"]) <= 0:
+                raise ValueError("Camera calibration dimensions must be positive")
 
     @property
     def class_map(self) -> dict[int, str]:

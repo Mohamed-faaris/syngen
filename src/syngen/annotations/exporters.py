@@ -44,6 +44,27 @@ def _extract_polygons(binary_mask: np.ndarray, epsilon: float) -> List[List[floa
     return polygons
 
 
+def _encode_uncompressed_rle(binary_mask: np.ndarray) -> Dict[str, Any]:
+    """Encode a binary mask as COCO's uncompressed column-major RLE."""
+    mask = np.asarray(binary_mask, dtype=np.uint8)
+    if mask.ndim != 2:
+        raise ValueError("COCO RLE expects a 2D binary mask")
+    pixels = mask.reshape(-1, order="F")
+    counts: List[int] = []
+    previous = 0
+    run_length = 0
+    for value in pixels:
+        current = int(value != 0)
+        if current == previous:
+            run_length += 1
+        else:
+            counts.append(run_length)
+            run_length = 1
+            previous = current
+    counts.append(run_length)
+    return {"size": [int(mask.shape[0]), int(mask.shape[1])], "counts": counts}
+
+
 def _color_for_instance(iid: int) -> Tuple[int, int, int]:
     palette = [
         (37, 117, 252),
@@ -135,9 +156,11 @@ class DatasetExporter:
                 clean_mask[clean_mask == record.instance_id] = 0
                 continue
             binary = (clean_mask == record.instance_id).astype(np.uint8)
-            need_polygons = (
-                self.cfg.annotations.formats.yolo or self.cfg.annotations.coco.include_polygons
+            coco_uses_polygons = (
+                self.cfg.annotations.coco.segmentation_mode == "polygon"
+                and self.cfg.annotations.coco.include_polygons
             )
+            need_polygons = self.cfg.annotations.formats.yolo or coco_uses_polygons
             polygons = (
                 _extract_polygons(binary, self.cfg.annotations.coco.polygon_simplify_epsilon)
                 if need_polygons else []
@@ -155,6 +178,10 @@ class DatasetExporter:
 
     def add_frame(self, frame: RenderFrame, rgb_final: np.ndarray, scene_artifact: Any = None) -> List[InstanceAnnotation]:
         split = frame.plan.split
+        coco_uses_polygons = (
+            self.cfg.annotations.coco.segmentation_mode == "polygon"
+            and self.cfg.annotations.coco.include_polygons
+        )
         stem = f"{frame.plan.environment_name}_{frame.plan.frame_index:06d}"
         h, w = rgb_final.shape[:2]
         if scene_artifact is not None:
@@ -162,11 +189,20 @@ class DatasetExporter:
             metadata_dir.mkdir(parents=True, exist_ok=True)
             scenario = scene_artifact.scenario
             scenario_payload = asdict(scenario) if scenario is not None else {}
+            camera = frame.plan.camera
+            camera_payload = asdict(camera) if camera is not None else None
+            camera_intrinsics = (list(camera.intrinsics(w, h)) if camera is not None else None)
             scenario_payload.update({
                 "scene_id": scene_artifact.scene_id,
                 "frame_index": int(frame.plan.frame_index),
                 "seed": int(frame.plan.seed),
                 "environment": frame.plan.environment_name,
+                "camera": camera_payload,
+                "camera_intrinsics_px": camera_intrinsics,
+                "camera_intrinsics_order": ["fx", "fy", "cx", "cy"],
+                "camera_extrinsics": ({"position": list(camera.position),
+                                       "look_at": list(camera.look_at),
+                                       "roll_deg": float(camera.roll_deg)} if camera else None),
                 "instance_registry": list(scene_artifact.metadata.get("instance_registry", [])),
             })
             with (metadata_dir / "scenarios.jsonl").open("a", encoding="utf-8") as stream:
@@ -178,6 +214,11 @@ class DatasetExporter:
                 "height": int(h),
                 "seed": int(frame.plan.seed),
                 "backend_metadata": frame.metadata,
+                "camera_intrinsics_px": camera_intrinsics,
+                "camera_intrinsics_order": ["fx", "fy", "cx", "cy"],
+                "camera_extrinsics": ({"position": list(camera.position),
+                                       "look_at": list(camera.look_at),
+                                       "roll_deg": float(camera.roll_deg)} if camera else None),
             }
             with (metadata_dir / "render_runs.jsonl").open("a", encoding="utf-8") as stream:
                 stream.write(json.dumps(render_payload, default=str) + "\n")
@@ -253,7 +294,12 @@ class DatasetExporter:
                         "bbox": [int(x), int(y), int(bw), int(bh)],
                         "area": int(ann.area_px),
                         "iscrowd": 0,
-                        "segmentation": ann.polygons,
+                        "instance_id": int(ann.instance_id),
+                        "segmentation": (
+                            _encode_uncompressed_rle(clean_mask == ann.instance_id)
+                            if not coco_uses_polygons
+                            else ann.polygons
+                        ),
                         "visibility": round(ann.visibility_ratio, 3),
                     }
                 )

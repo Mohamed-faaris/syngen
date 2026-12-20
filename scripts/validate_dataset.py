@@ -28,8 +28,36 @@ def validate_dataset(dataset_dir: Path) -> int:
         if coco_path.exists():
             coco = json.loads(coco_path.read_text(encoding="utf-8"))
             stats[split]["coco_anns"] = len(coco.get("annotations", []))
-            if len(coco.get("images", [])) != len(images):
-                errors.append(f"[{split}] COCO image count mismatch: {len(coco.get('images', []))} vs {len(images)}")
+            coco_images = {int(item["id"]): item for item in coco.get("images", [])}
+            if len(coco_images) != len(images):
+                errors.append(f"[{split}] COCO image count mismatch: {len(coco_images)} vs {len(images)}")
+            for ann in coco.get("annotations", []):
+                image = coco_images.get(int(ann.get("image_id", -1)))
+                if image is None:
+                    errors.append(f"[{split}] COCO annotation {ann.get('id')} references unknown image")
+                    continue
+                width, height = int(image["width"]), int(image["height"])
+                bbox = ann.get("bbox", [])
+                if len(bbox) != 4 or bbox[2] <= 0 or bbox[3] <= 0:
+                    errors.append(f"[{split}] COCO annotation {ann.get('id')} has invalid bbox")
+                elif bbox[0] < 0 or bbox[1] < 0 or bbox[0] + bbox[2] > width + 1 or bbox[1] + bbox[3] > height + 1:
+                    errors.append(f"[{split}] COCO annotation {ann.get('id')} bbox is outside image bounds")
+                segmentation = ann.get("segmentation")
+                if isinstance(segmentation, dict):
+                    size = segmentation.get("size", [])
+                    counts = segmentation.get("counts")
+                    if size != [height, width]:
+                        errors.append(f"[{split}] COCO RLE size mismatch for annotation {ann.get('id')}")
+                    if isinstance(counts, list):
+                        if any(not isinstance(value, int) or value < 0 for value in counts) or sum(counts) != height * width:
+                            errors.append(f"[{split}] Invalid uncompressed COCO RLE for annotation {ann.get('id')}")
+                    elif not isinstance(counts, (str, bytes)):
+                        errors.append(f"[{split}] Unsupported COCO RLE counts for annotation {ann.get('id')}")
+                elif isinstance(segmentation, list):
+                    if not segmentation or any(not isinstance(poly, list) or len(poly) < 6 or len(poly) % 2 for poly in segmentation):
+                        errors.append(f"[{split}] Invalid COCO polygon segmentation for annotation {ann.get('id')}")
+                else:
+                    errors.append(f"[{split}] Unsupported COCO segmentation for annotation {ann.get('id')}")
 
         for img_path in images:
             stem = img_path.stem

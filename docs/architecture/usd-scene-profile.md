@@ -48,3 +48,20 @@ Adapters may open the USD stage lazily and build temporary engine-native data. D
 ## Python dependency
 
 OpenUSD bindings are provided by the optional `usd` extra (`pip install -e '.[usd]'`). On platforms without a compatible `usd-core` wheel, install a platform-compatible OpenUSD build. Importing other SynGen functionality does not require importing `pxr`; snapshot operations fail with a clear dependency error when OpenUSD is unavailable.
+
+
+## Textured materials and camera calibration
+
+Textured mesh primitives author a vertex-interpolated `st` primvar and a
+`UsdUVTexture` connected to `UsdPreviewSurface.diffuseColor`. Texture images
+are stored under a sibling `<stage-stem>.textures/` directory using a SHA-256
+content-derived filename. This keeps USD layers portable as a directory tree
+and allows `SnapshotManager` to pin the texture dependency hashes. The first
+profile supports RGB/RGBA uint8 base-color images and glTF repeat, clamp and
+mirror wrap modes. It does not yet author normal, metallic-roughness, occlusion
+or emissive texture maps, nor glTF sampler filtering parity.
+
+Calibrated pinhole intrinsics are authored as USD camera focal length, aperture
+and aperture offsets. Camera calibration is supplied at its native image
+resolution and scaled consistently by each render backend. Lens distortion is
+not represented by USD camera projection in this profile.

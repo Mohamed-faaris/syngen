@@ -247,11 +247,7 @@ def _camera_matrices(
     c2w_gl[:3, 2] = -forward
     c2w_gl[:3, 3] = pos
 
-    fy = 0.5 * height / math.tan(math.radians(camera.fov_deg) * 0.5)
-    fx = fy
-    cx = width * 0.5
-    cy = height * 0.5
-    intrinsics = np.array([fx, fy, cx, cy], dtype=np.float32)
+    intrinsics = np.asarray(camera.intrinsics(width, height), dtype=np.float32)
     return w2c, c2w_gl, intrinsics
 
 

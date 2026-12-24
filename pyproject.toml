@@ -35,9 +35,13 @@ mitsuba = [
 dev = [
     "pytest>=7.4",
 ]
+mcp = [
+    "mcp>=1.0; python_version >= '3.10'",
+]
 
 [project.scripts]
-syngen = "syngen.cli:main"
+syngen = "syngen_interfaces.cli:main"
+syngen-mcp = "syngen_interfaces.mcp:main"
 
 # Third-party renderer packages can register a class or zero-argument factory
 # implementing RenderPlugin through this entry-point group:

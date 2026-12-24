@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "syngen"
-version = "0.2.0"
-description = "Standalone synthetic dataset generation engine for instance segmentation across general environments."
+version = "0.3.0"
+description = "Modular synthetic data generation SDK for computer vision and robotics."
 readme = "README.md"
 requires-python = ">=3.9"
 dependencies = [
@@ -43,6 +43,8 @@ syngen = "syngen.cli:main"
 # implementing RenderPlugin through this entry-point group:
 # [project.entry-points."syngen.renderers"]
 # my_renderer = "my_package.plugin:MyRendererPlugin"
+# Exporter packages expose BaseExporter implementations through syngen.exporters.
+# Example: bop_plus = "my_package.exporter:BOPPlusExporter"
 # Environment fixture packages expose builders through syngen.environment_fixtures.
 
 [tool.setuptools.packages.find]

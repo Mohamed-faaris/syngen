@@ -2,7 +2,12 @@
 
 ## Responsibility
 
-SynGen is a standalone synthetic dataset generation engine. It accepts a generation request and returns a generated dataset with validated annotations and provenance. It does not train models, evaluate model predictions, analyze model failures, or decide what data should be generated next. Those responsibilities belong to the calling ecosystem.
+SynGen is a modular synthetic-data generation SDK. Its Scene, Rendering,
+Ground Truth, and Export APIs are independently usable; the optional SynGen
+manager coordinates them through configuration, dependency injection,
+component registration, and lifecycle management. The legacy generation
+service continues to accept a generation request and return a generated
+dataset with validated annotations and provenance. It does not train models, evaluate model predictions, analyze model failures, or decide what data should be generated next. Those responsibilities belong to the calling ecosystem.
 
 ## Public programmatic interface
 

@@ -75,7 +75,7 @@ class LightweightBackend(RenderBackend):
                     # Graceful fallback when PyOpenGL / EGL fails at texture upload time
                     self._active_engine = "software"
 
-            rgb, mask, unocc = self._software.render(
+            rgb, mask, unocc, unocc_masks, depth = self._software.render(
                 items=items,
                 plan=plan,
                 width=w * ss,
@@ -88,6 +88,11 @@ class LightweightBackend(RenderBackend):
                 rgb = cv2.resize(rgb, (w, h), interpolation=cv2.INTER_AREA)
                 mask = cv2.resize(mask, (w, h), interpolation=cv2.INTER_NEAREST)
                 unocc = {k: max(1, v // (ss * ss)) for k, v in unocc.items()}
+                unocc_masks = {
+                    k: (cv2.resize(v, (w, h), interpolation=cv2.INTER_NEAREST) > 0).astype("uint8")
+                    for k, v in unocc_masks.items()
+                }
+                depth = cv2.resize(depth, (w, h), interpolation=cv2.INTER_NEAREST)
 
             inst_to_cls = {
                 o.instance_id: o.class_id
@@ -100,4 +105,6 @@ class LightweightBackend(RenderBackend):
                 instance_mask=mask,
                 instance_to_class=inst_to_cls,
                 unoccluded_areas=unocc,
+                unoccluded_masks=unocc_masks,
+                depth_m=depth,
             )

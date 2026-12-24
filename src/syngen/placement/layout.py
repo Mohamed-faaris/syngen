@@ -35,6 +35,8 @@ class PlacedObject:
     pbr_roughness_delta: float = 0.0
     pbr_metallic_delta: float = 0.0
     pbr_value_scale: float = 1.0
+    pose_position: Optional[Tuple[float, float, float]] = None  # object-local origin expressed in scene/base frame
+    model_dimensions: Optional[Tuple[float, float, float]] = None  # unrotated object-local extents
 
 
 @dataclass
@@ -250,6 +252,7 @@ def plan_scene(
                         target_height_m=t_cfg.target_height_m,
                         up_axis=t_cfg.up_axis,
                         extents=ext,
+                        model_dimensions=ext,
                         pbr_roughness_delta=float(rng.uniform(*t_cfg.pbr_jitter.roughness_delta)),
                         pbr_metallic_delta=float(rng.uniform(*t_cfg.pbr_jitter.metallic_delta)),
                         pbr_value_scale=float(rng.uniform(*t_cfg.pbr_jitter.base_color_value_scale)),
@@ -309,6 +312,7 @@ def plan_scene(
                         target_height_m=t_cfg.target_height_m,
                         up_axis=t_cfg.up_axis,
                         extents=eff_ext,
+                        model_dimensions=ext,
                         pbr_roughness_delta=float(rng.uniform(*t_cfg.pbr_jitter.roughness_delta)),
                         pbr_metallic_delta=float(rng.uniform(*t_cfg.pbr_jitter.metallic_delta)),
                         pbr_value_scale=float(rng.uniform(*t_cfg.pbr_jitter.base_color_value_scale)),
@@ -361,6 +365,7 @@ def plan_scene(
                                 position=(x, y, tier_z),
                                 yaw_rad=yaw,
                                 extents=(w, d, h),
+                                model_dimensions=(w, d, h),
                             )
                         )
                         break
@@ -407,6 +412,7 @@ def plan_scene(
                                 target_height_m=custom_dist.target_height_m,
                                 up_axis=custom_dist.up_axis,
                                 extents=ext,
+                                model_dimensions=ext,
                             )
                         )
                         break
@@ -459,6 +465,35 @@ def plan_scene(
     )
 
     room_config["geometry_parts"] = build_environment_geometry(room_config)
+
+    # Preserve the exact object-local origin transform. ScenePlan.position is
+    # the ground-contact placement point; after rotation, the renderer offsets
+    # the imported model pivot so its rotated bounds rest on that point.
+    for obj in objects:
+        mesh = loaded_targets.get(obj.name) or loaded_distractors.get(obj.name)
+        if mesh is not None and mesh.primitives:
+            vertices = np.concatenate([primitive.vertices for primitive in mesh.primitives], axis=0).astype(np.float64)
+        else:
+            sx, sy, sz = (obj.procedural_size or obj.extents)
+            vertices = np.array([
+                [x, y, z] for x in (-0.5 * sx, 0.5 * sx)
+                for y in (-0.5 * sy, 0.5 * sy) for z in (0.0, sz)
+            ], dtype=np.float64)
+        cr, sr = math.cos(obj.roll_rad), math.sin(obj.roll_rad)
+        cp, sp = math.cos(obj.pitch_rad), math.sin(obj.pitch_rad)
+        cy, syaw = math.cos(obj.yaw_rad), math.sin(obj.yaw_rad)
+        rx = np.array([[1, 0, 0], [0, cr, -sr], [0, sr, cr]], dtype=np.float64)
+        ry = np.array([[cp, 0, sp], [0, 1, 0], [-sp, 0, cp]], dtype=np.float64)
+        rz = np.array([[cy, -syaw, 0], [syaw, cy, 0], [0, 0, 1]], dtype=np.float64)
+        rotated_vertices = vertices @ (rz @ ry @ rx).T
+        bounds_min = rotated_vertices.min(axis=0)
+        bounds_max = rotated_vertices.max(axis=0)
+        px, py, pz = obj.position
+        obj.pose_position = (
+            float(px - 0.5 * (bounds_min[0] + bounds_max[0])),
+            float(py - 0.5 * (bounds_min[1] + bounds_max[1])),
+            float(pz - bounds_min[2]),
+        )
 
     return ScenePlan(
         frame_index=frame_index,

@@ -1,6 +1,6 @@
 # SynGen
 
-Standalone, config-driven synthetic dataset generation engine for **instance segmentation** across general environments. SynGen generates RGB images, exact instance-ID masks, annotations, quality reports, and training-ready dataset exports. Model training and evaluation are external responsibilities.
+Modular, config-driven synthetic data generation SDK for **computer vision and robotics** across general environments. SynGen generates RGB images, exact instance-ID masks, annotations, quality reports, and training-ready dataset exports. Model training and evaluation are external responsibilities.
 
 ## Key Features
 
@@ -18,6 +18,22 @@ Standalone, config-driven synthetic dataset generation engine for **instance seg
 - **Instance Segmentation Exports**: YOLO polygon labels (largest visible external contour per instance), COCO instance segmentation JSON, lossless instance masks (16-bit PNG or uint32 NPY when required), and visual QC overlays.
 - **Programmatic API**: `SynGenClient` exposes generation to external Python programs without coupling them to internal pipeline modules.
 - **Strict Responsibility Boundary**: SynGen generates and validates datasets. Model training, evaluation, failure analysis, and deciding what to generate are owned by the external ecosystem.
+
+## Modular Python SDK
+
+SynGen exposes independently usable Scene, Rendering, Ground Truth, and Export
+APIs, plus an optional manager for configuration, dependency injection,
+component registration, and lifecycle management.
+
+    from syngen import SynGen
+    sdk = SynGen()  # built-in defaults are loaded automatically
+    print(sdk.exporters.names())
+
+The default exporter registry includes COCO, YOLO, the custom robotics 6D
+format, and BOP. Exporters can also be imported and called directly. See
+the SDK architecture guide (docs/architecture/sdk.md) for configuration,
+dependency injection, dataset contracts, coordinate conventions, and BOP
+requirements.
 
 ## Quickstart (Cloud GPU: Colab / RunPod / AWS)
 

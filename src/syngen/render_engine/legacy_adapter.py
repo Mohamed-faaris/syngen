@@ -62,6 +62,7 @@ class LegacyBackendAdapter:
                 engine=self.descriptor.name,
                 metadata={"instance_to_class": dict(frame.instance_to_class),
                           "unoccluded_areas": frame.unoccluded_areas,
+                          "unoccluded_masks": frame.unoccluded_masks,
                           "backend_metadata": dict(frame.metadata)},
             ))
         return tuple(results)
@@ -115,7 +116,7 @@ class LegacyBackendPlugin:
 def legacy_descriptors():
     rgb_mask = frozenset({RenderPass.RGB, RenderPass.INSTANCE_ID})
     return (
-        EngineDescriptor("lightweight", "legacy", EngineCapabilities(rgb_mask,
+        EngineDescriptor("lightweight", "legacy", EngineCapabilities(rgb_mask | {RenderPass.DEPTH},
             devices=("cpu", "gpu"), architectures=("x86_64", "aarch64")),
             "syngen.backends.lightweight"),
         EngineDescriptor("moderngl", "legacy", EngineCapabilities(rgb_mask | {RenderPass.DEPTH},
@@ -123,6 +124,9 @@ def legacy_descriptors():
         EngineDescriptor("eevee", "legacy", EngineCapabilities(rgb_mask,
             pbr=True, devices=("gpu", "cpu")), "syngen.backends.eevee"),
         EngineDescriptor("blenderproc", "legacy", EngineCapabilities(rgb_mask,
+            pbr=True, path_tracing=True, physics=True, devices=("cpu", "gpu")),
+            "syngen.backends.blenderproc"),
+        EngineDescriptor("cycles", "legacy", EngineCapabilities(rgb_mask,
             pbr=True, path_tracing=True, physics=True, devices=("cpu", "gpu")),
             "syngen.backends.blenderproc"),
         EngineDescriptor("mitsuba", "legacy", EngineCapabilities(frozenset({

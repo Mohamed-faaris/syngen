@@ -70,7 +70,7 @@ class BlenderProcBackendConfig(BaseModel):
 
 
 class RuntimeConfig(BaseModel):
-    backend: Literal["lightweight", "blenderproc", "moderngl", "mitsuba", "eevee"] = "lightweight"
+    backend: Literal["lightweight", "blenderproc", "cycles", "moderngl", "mitsuba", "eevee"] = "lightweight"
     scene_artifact_format: Literal["usd_snapshot", "scene_plan_compat"] = "usd_snapshot"
     device: Literal["auto", "cuda", "optix", "cpu"] = "auto"
     seed: int = 42

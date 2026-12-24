@@ -164,4 +164,7 @@ class PyRenderBackendRenderer:
             lw.contact_shadow_radius_px,
         )
         inst_to_cls = {o.instance_id: o.class_id for o in plan.objects if o.is_target and o.class_id is not None}
-        return RenderFrame(plan=plan, rgb=rgb, instance_mask=instance_mask, instance_to_class=inst_to_cls)
+        return RenderFrame(
+            plan=plan, rgb=rgb, instance_mask=instance_mask, instance_to_class=inst_to_cls,
+            depth_m=np.where(depth > 0, depth, np.inf).astype(np.float32),
+        )

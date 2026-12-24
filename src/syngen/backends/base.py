@@ -24,6 +24,7 @@ class RenderFrame:
     unoccluded_areas: Optional[Dict[int, int]] = None       # Optional pixel counts without occlusion
     depth_m: Optional[np.ndarray] = None                    # Optional HxW float32 metric depth
     metadata: Dict[str, object] = field(default_factory=dict)
+    unoccluded_masks: Optional[Dict[int, np.ndarray]] = None  # Per-instance masks before inter-object occlusion
 
 
 class RenderBackend(ABC):

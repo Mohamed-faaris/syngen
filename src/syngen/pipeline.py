@@ -213,6 +213,7 @@ def run_pipeline(cfg: PipelineConfig) -> Dict[str, Any]:
                 instance_mask=mask_result.data,
                 instance_to_class=dict(mask_result.metadata.get("instance_to_class", {})),
                 unoccluded_areas=mask_result.metadata.get("unoccluded_areas"),
+                unoccluded_masks=mask_result.metadata.get("unoccluded_masks"),
                 depth_m=passes[RenderPass.DEPTH].data if RenderPass.DEPTH in passes else None,
                 metadata=dict(rgb_result.metadata.get("backend_metadata", {})),
             )

@@ -17,6 +17,7 @@ from syngen.config.schemas import PipelineConfig
 BACKENDS: Dict[str, Type[RenderBackend]] = {
     "lightweight": LightweightBackend,
     "blenderproc": BlenderProcBackend,
+    "cycles": BlenderProcBackend,  # direct name for BlenderProc's Cycles renderer
     "moderngl": ModernGLBackend,
     "mitsuba": MitsubaBackend,
     "eevee": EeveeBackend,

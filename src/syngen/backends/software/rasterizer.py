@@ -291,7 +291,7 @@ class _SoftwareRasterizer:
         ao_strength: float,
         shadow_strength: float,
         shadow_radius_px: int,
-    ) -> Tuple[np.ndarray, np.ndarray, Dict[int, int]]:
+    ) -> Tuple[np.ndarray, np.ndarray, Dict[int, int], Dict[int, np.ndarray], np.ndarray]:
         assert plan.camera is not None
         w2c, _c2w, (fx, fy, cx, cy) = _camera_matrices(plan.camera, width, height)
         cam_pos = np.array(plan.camera.position, dtype=np.float32)
@@ -466,7 +466,7 @@ class _SoftwareRasterizer:
         )
 
         unoccluded_areas = {iid: int(m.sum()) for iid, m in unoccluded_masks.items()}
-        return color_buf, mask_buf, unoccluded_areas
+        return color_buf, mask_buf, unoccluded_areas, unoccluded_masks, depth_buf
 
     @staticmethod
     def _apply_contact_shadows_and_ao(
